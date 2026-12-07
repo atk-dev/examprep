@@ -37,6 +37,9 @@ export interface BankRead {
     audio: number;
     passages: number;
     needsReview: number;
+    /** 1.2 */
+    lessons: number;
+    basic: number;
     bySubject: Record<string, number>;
   } | null;
 }
@@ -66,6 +69,7 @@ export function assetPaths(bank: BankFile): string[] {
     add(p.image);
     add(p.audio);
   }
+  for (const l of bank.lessons ?? []) for (const c of l.cards) add(c.image);
   return [...out];
 }
 
@@ -107,6 +111,8 @@ export function readBank(bytes: Uint8Array): BankRead {
       audio: assets.filter((p) => mimeOf(p).startsWith('audio/')).length,
       passages: bank.passages?.length ?? 0,
       needsReview: bank.questions.filter((q) => q.needsReview).length,
+      lessons: bank.lessons?.length ?? 0,
+      basic: bank.questions.filter((q) => bank.exams.find((e) => e.id === q.exam)?.level === 'basic').length,
       bySubject,
     },
   };
@@ -183,11 +189,12 @@ export async function applyBank(db: ExamDB, read: BankRead, processImage: ImageP
     source: sourceLine(examById.get(q.exam)?.source?.book, q.page),
   }));
 
-  await db.transaction('rw', [db.questions, db.passages, db.figures, db.topics, db.subjects], async () => {
-    await Promise.all([db.questions.clear(), db.passages.clear(), db.figures.clear()]);
+  await db.transaction('rw', [db.questions, db.passages, db.figures, db.topics, db.subjects, db.lessons], async () => {
+    await Promise.all([db.questions.clear(), db.passages.clear(), db.figures.clear(), db.lessons.clear()]);
     await db.figures.bulkPut(figures);
     await db.passages.bulkPut(passages);
     await db.questions.bulkPut(questions);
+    await db.lessons.bulkPut((bank.lessons ?? []).map((l) => ({ id: l.id, chapter: l.chapter, subject: l.subject, title: l.title, cards: l.cards.map((c) => ({ ...c, format: c.format ?? bank.textFormat ?? 'plain' })) })));
 
     const topics = await db.topics.toArray();
     const subjects = await db.subjects.toArray();
@@ -212,12 +219,13 @@ export async function applyBank(db: ExamDB, read: BankRead, processImage: ImageP
       if (!qs.length) continue;
       const maxNo = Math.max(...qs.map((q) => q.no));
       const existing = topics.find((t) => t.key === exam.id);
+      const link = exam.chapter && exam.chapter !== exam.id ? { chapterKey: exam.chapter, level: exam.level ?? 'practice' } : {};
       if (existing) {
-        if (existing.problemCount < maxNo) await db.topics.update(existing.id!, { problemCount: maxNo });
+        if (existing.problemCount < maxNo || exam.chapter) await db.topics.update(existing.id!, { problemCount: Math.max(existing.problemCount, maxNo), ...link });
         continue;
       }
       const subject = await subjectFor(qs[0].subject);
-      const row: Topic = { subjectId: subject.id!, key: exam.id, kind: 'extra', name: shortExamTitle(exam.title), order: order++, problemCount: maxNo, summaryRead: false };
+      const row: Topic = { subjectId: subject.id!, key: exam.id, kind: 'extra', name: shortExamTitle(exam.title), order: order++, problemCount: maxNo, summaryRead: false, ...link };
       await db.topics.add(row);
     }
   });

@@ -17,7 +17,17 @@ export default function Progress({ data }: { data: AppData }) {
   const tab: Tab = raw && tabs.some((t) => t.id === raw) ? raw : tabs[0].id;
   return (
     <>
-      <PageTitle icon={ChartColumn}>ความคืบหน้า</PageTitle>
+      <PageTitle
+        icon={ChartColumn}
+        aside={
+          <div className="flex gap-1">
+            <Link to="/today" className="btn-ghost px-3 text-sm">วันนี้</Link>
+            <Link to="/parent" className="btn-ghost px-3 text-sm">ผู้ปกครอง</Link>
+          </div>
+        }
+      >
+        ความคืบหน้า
+      </PageTitle>
       <Segmented
         label="มุมมอง"
         value={tab}

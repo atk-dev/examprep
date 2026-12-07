@@ -9,7 +9,7 @@ import type { Passage, ProblemNote, ProblemState, Question, Topic } from '../typ
 /** Everything the screens need, kept live from IndexedDB. Data is small (a few thousand rows). */
 export function useAppData() {
   const data = useLiveQuery(async () => {
-    const [settings, subjects, topics, states, attempts, dailyLogs, notes, mockSets, plan, taskDone, mockExams, questions, passages] = await Promise.all([
+    const [settings, subjects, topics, states, attempts, dailyLogs, notes, mockSets, plan, taskDone, mockExams, questions, passages, lessons, lessonResults, xpDays, badges] = await Promise.all([
       db.settings.get('main'),
       db.subjects.orderBy('order').toArray(),
       db.topics.orderBy('order').toArray(),
@@ -23,19 +23,24 @@ export function useAppData() {
       db.mockExams.orderBy('n').toArray(),
       db.questions.toArray(),
       db.passages.toArray(),
+      db.lessons.toArray(),
+      db.lessonResults.toArray(),
+      db.xpDays.toArray(),
+      db.badges.toArray(),
     ]);
     return {
       settings, subjects, topics, states, attempts, dailyLogs, mockSets, taskDone, mockExams,
       notes: new Map(notes.map((n) => [n.key, n.text])),
       noteRows: new Map<string, ProblemNote>(notes.map((n) => [n.key, n])),
       plan: plan?.plan ?? null,
-      questions, passages,
+      questions, passages, lessons, lessonResults, xpDays, badges,
     };
   }, []);
 
   const derived = useMemo(() => {
     if (!data) return null;
-    const progress = subjectProgress(data.subjects, data.topics, data.states);
+    // Basic/practice sets linked to a chapter (bank 1.2) are extra practice: not part of the book totals.
+    const progress = subjectProgress(data.subjects, data.topics.filter((t) => !t.chapterKey), data.states);
     const total = progress.reduce((n, p) => n + p.total, 0);
     const done = progress.reduce((n, p) => n + p.done, 0);
     const statesByTopic = new Map<number, Map<number, ProblemState>>();

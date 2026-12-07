@@ -3,7 +3,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Check, CircleHelp, Lightbulb, RotateCcw, Timer, TriangleAlert, X } from 'lucide-react';
 import { db } from '../db/db';
-import { saveMarks, setAskTeacher } from '../db/actions';
+import { addXp, saveMarks, setAskTeacher } from '../db/actions';
+import { XP } from '../logic/game';
 import { todayISO } from '../logic/dates';
 import { formatClock } from '../logic/mock';
 import { MISTAKE_LABELS } from '../logic/stats';
@@ -79,6 +80,7 @@ export default function Quiz({ topic, subject, nos: nosProp, questions, passages
   async function next() {
     if (!q) return;
     await saveMarks(db, [{ topicId: topic.id!, problemNo: no, result: correct ? 'correct' : 'wrong', reason: correct ? undefined : reason }], todayISO(), seenBefore);
+    if (correct) await addXp(db, todayISO(), seenBefore ? XP.redo : XP.first);
     setResults((r) => [...r, { no, correct }]);
     setIdx((i) => i + 1);
     setPicked([]);

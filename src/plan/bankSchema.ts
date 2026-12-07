@@ -1,6 +1,8 @@
 /**
- * Question bank format `examprep-questions`, version 1 or 1.1.
- * 1.1 only adds optional fields, so every version-1 file is still valid.
+ * Question bank format `examprep-questions`, version 1, 1.1 or 1.2.
+ * Each version only adds optional fields, so older files stay valid.
+ * 1.2: sets can belong to a chapter with a level (basic → practice → exam), and `lessons`
+ * carry summary cards shown before a chapter's questions on the learning path.
  */
 export type QuestionType = 'choice' | 'multi' | 'short' | 'open';
 export type TextFormat = 'plain' | 'rich';
@@ -25,6 +27,20 @@ export interface BankExam {
   /** 1.1: where the questions come from. */
   source?: BankSource;
   language?: string;
+  /** 1.2: the chapter (plan set id or another exam id) this set belongs to on the learning path. */
+  chapter?: string;
+  /** 1.2: where it sits in the chapter: basic first, then practice, then exam (default exam). */
+  level?: BankLevel;
+}
+export type BankLevel = 'basic' | 'practice' | 'exam';
+
+/** 1.2: summary cards for a chapter, shown as a "สรุป" step before its questions. */
+export interface BankLesson {
+  id: string;
+  chapter: string;
+  subject: string;
+  title: string;
+  cards: { title?: string; text: string; image?: string; format?: TextFormat }[];
 }
 export interface BankPassage {
   id: string;
@@ -61,7 +77,7 @@ export interface BankQuestion {
 }
 export interface BankFile {
   format: 'examprep-questions';
-  version: 1 | 1.1;
+  version: 1 | 1.1 | 1.2;
   /** 1.1: display names/colors for subject ids. */
   subjects?: { id: string; name: string; color?: string }[];
   /** 1.1: default text format for every question/passage (default "plain"). */
@@ -69,10 +85,12 @@ export interface BankFile {
   exams: BankExam[];
   passages?: BankPassage[];
   questions: BankQuestion[];
+  lessons?: BankLesson[];
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const TYPES = new Set(['choice', 'multi', 'short', 'open']);
+const LEVELS = new Set(['basic', 'practice', 'exam']);
 const FORMATS = new Set(['plain', 'rich']);
 const SUBJECT_ID = /^[a-z0-9][a-z0-9_-]*$/i;
 
@@ -92,7 +110,7 @@ export function validateBank(raw: unknown, files: Set<string>): { bank: BankFile
   };
   if (!isObj(raw)) return { bank: null, errors: ['ไฟล์ไม่ใช่ JSON object'] };
   if (raw.format !== 'examprep-questions') err('format', 'ต้องเป็น "examprep-questions"');
-  if (raw.version !== 1 && raw.version !== 1.1) err('version', 'รองรับเวอร์ชัน 1 และ 1.1');
+  if (raw.version !== 1 && raw.version !== 1.1 && raw.version !== 1.2) err('version', 'รองรับเวอร์ชัน 1, 1.1 และ 1.2');
   if (raw.textFormat !== undefined && !FORMATS.has(raw.textFormat as string)) err('textFormat', 'ต้องเป็น "plain" หรือ "rich"');
   if (raw.subjects !== undefined) {
     if (!Array.isArray(raw.subjects)) err('subjects', 'ต้องเป็นรายการ');
@@ -109,6 +127,26 @@ export function validateBank(raw: unknown, files: Set<string>): { bank: BankFile
     if (examIds.has(e.id)) err(`exams[${i}].id`, `ซ้ำ "${e.id}"`);
     examIds.add(e.id);
     if (e.source !== undefined && !isObj(e.source)) err(`exams[${i}].source`, 'ต้องเป็น object');
+    if (e.level !== undefined && !LEVELS.has(e.level as string)) err(`exams[${i}].level`, 'ต้องเป็น "basic", "practice" หรือ "exam"');
+    if (e.chapter !== undefined && (typeof e.chapter !== 'string' || !e.chapter)) err(`exams[${i}].chapter`, 'ต้องเป็น id ของบท');
+  });
+
+  const lessons = Array.isArray(raw.lessons) ? raw.lessons : [];
+  if (raw.lessons !== undefined && !Array.isArray(raw.lessons)) err('lessons', 'ต้องเป็นรายการ');
+  const lessonIds = new Set<string>();
+  lessons.forEach((l, i) => {
+    if (!isObj(l) || typeof l.id !== 'string' || typeof l.chapter !== 'string' || typeof l.title !== 'string') {
+      return err(`lessons[${i}]`, 'ต้องมี id, chapter และ title');
+    }
+    const at = `บทเรียน ${l.id}`;
+    if (lessonIds.has(l.id)) err(at, 'id ซ้ำ');
+    lessonIds.add(l.id);
+    if (typeof l.subject !== 'string' || !SUBJECT_ID.test(l.subject)) err(at, `วิชา "${l.subject}" ไม่ถูกต้อง`);
+    if (!Array.isArray(l.cards) || !l.cards.length) return err(at, 'ต้องมีการ์ดสรุปอย่างน้อย 1 ใบ');
+    l.cards.forEach((c, j) => {
+      if (!isObj(c) || typeof c.text !== 'string') return err(`${at} การ์ดที่ ${j + 1}`, 'ต้องมี text');
+      file(`${at} การ์ดที่ ${j + 1}`, 'รูป', c.image);
+    });
   });
 
   const passages = Array.isArray(raw.passages) ? raw.passages : [];
@@ -124,7 +162,7 @@ export function validateBank(raw: unknown, files: Set<string>): { bank: BankFile
   });
 
   const questions = Array.isArray(raw.questions) ? raw.questions : [];
-  if (!questions.length) err('questions', 'ต้องมีอย่างน้อย 1 ข้อ');
+  if (!questions.length && !lessons.length) err('questions', 'ต้องมีอย่างน้อย 1 ข้อ หรือบทเรียนสรุป');
   const qIds = new Set<string>();
   const examNo = new Set<string>();
   questions.forEach((q, i) => {

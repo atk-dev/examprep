@@ -7,7 +7,7 @@ export const BACKUP_VERSION = 4;
 
 /** Tables in a backup, in restore order. v1 had the first five; later versions add the rest. */
 const REQUIRED = ['settings', 'subjects', 'topics', 'attempts', 'dailyLogs'] as const;
-const OPTIONAL = ['problemNotes', 'mockSets', 'plan', 'taskDone', 'mockExams', 'questions', 'passages'] as const;
+const OPTIONAL = ['problemNotes', 'mockSets', 'plan', 'taskDone', 'mockExams', 'questions', 'passages', 'lessons', 'lessonResults', 'xpDays', 'badges'] as const;
 type TableName = (typeof REQUIRED)[number] | (typeof OPTIONAL)[number];
 
 export interface Backup {

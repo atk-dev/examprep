@@ -1,0 +1,209 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { BookOpen, CalendarDays, Check, ChevronRight, Crown, Dumbbell, Flame, Library, Lock, Sprout, Star, Trophy, X, Zap } from 'lucide-react';
+import type { AppData } from '../hooks/useAppData';
+import { useGame } from '../hooks/useGame';
+import type { PathStep, PathUnit } from '../logic/path';
+import { ICON, ProgressBar, Ring } from '../components/ui';
+import { sounds } from '../native/sound';
+
+const KIND_ICON = { learn: BookOpen, basic: Sprout, practice: Dumbbell, test: Trophy, book: Library } as const;
+const KIND_LABEL = { learn: 'สรุป', basic: 'พื้นฐาน', practice: 'ฝึก', test: 'ด่านท้ายบท', book: 'จากหนังสือ' } as const;
+// Zig-zag like a trail: horizontal offset (px) for each node in a unit.
+const OFFSETS = [0, 44, 72, 44, 0, -44, -72, -44];
+
+function readSubject(): number | null {
+  try {
+    return Number(localStorage.getItem('examprep.pathSubject')) || null;
+  } catch {
+    return null;
+  }
+}
+
+function Stars({ n, size = 14 }: { n: number; size?: number }) {
+  return (
+    <span className="flex gap-0.5" role="img" aria-label={`${n} ดาว`}>
+      {[1, 2, 3].map((i) => (
+        <Star key={i} size={size} aria-hidden className={i <= n ? 'fill-amber-400 text-amber-500' : 'text-border'} strokeWidth={2.5} />
+      ))}
+    </span>
+  );
+}
+
+export default function PathHome({ data }: { data: AppData }) {
+  const game = useGame(data);
+  const navigate = useNavigate();
+  const subjects = data.subjects.filter((s) => (game.paths.get(s.id!) ?? []).length);
+  const [subjectId, setSubjectId] = useState<number | null>(() => readSubject());
+  const subject = subjects.find((s) => s.id === subjectId) ?? subjects[0];
+  const units = subject ? game.paths.get(subject.id!) ?? [] : [];
+  const [open, setOpen] = useState<PathStep | null>(null);
+  const currentRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    try {
+      if (subject) localStorage.setItem('examprep.pathSubject', String(subject.id));
+    } catch {
+      /* private mode */
+    }
+    currentRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, [subject?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const share = (id: number) => {
+    const all = (game.paths.get(id) ?? []).flatMap((u) => u.steps);
+    return all.length ? all.filter((s) => s.done).length / all.length : 0;
+  };
+  const todayTask = useMemo(() => data.tasks.filter((t) => t.date === game.today && t.type !== 'exam'), [data.tasks, game.today]);
+
+  function start(step: PathStep) {
+    sounds.tap();
+    if (step.kind === 'book') navigate(`/log?topic=${step.topicId}&from=1&to=${step.size}`);
+    else navigate(`/lesson/${encodeURIComponent(step.chapterKey)}/${encodeURIComponent(step.id)}`);
+  }
+
+  if (!subject) {
+    return (
+      <section className="card space-y-2 text-center">
+        <h1 className="text-xl font-bold">ยังไม่มีบทเรียน</h1>
+        <p className="text-sm text-muted-fg">ใช้แผนของครูหรือเพิ่มหัวข้อในหน้าตั้งค่า แล้วนำเข้าคลังข้อสอบ</p>
+        <Link to="/settings" className="btn-primary">ไปที่ตั้งค่า</Link>
+      </section>
+    );
+  }
+
+  return (
+    <>
+      {/* Header: streak, daily goal, XP level */}
+      <div className="sticky top-[max(0px,env(safe-area-inset-top))] z-10 -mx-4 space-y-2 bg-bg/95 px-4 pt-1 pb-2 backdrop-blur">
+        <div className="flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1 font-display text-lg font-bold text-accent" aria-label={`เรียนต่อเนื่อง ${game.streak} วัน`}>
+            <Flame size={ICON.lg} className={game.streak ? 'fill-orange-400 text-accent' : 'text-muted-fg'} aria-hidden /> {game.streak}
+          </span>
+          <span className="inline-flex items-center gap-1 font-display text-lg font-bold text-primary" aria-label={`ระดับ ${game.level.level}`}>
+            <Zap size={ICON.lg} className="fill-amber-300 text-amber-500" aria-hidden /> Lv.{game.level.level}
+          </span>
+          <span className="inline-flex items-center gap-1 font-display text-lg font-bold" aria-label={`มงกุฎ ${game.crowns}`}>
+            <Crown size={ICON.lg} className="fill-amber-300 text-amber-500" aria-hidden /> {game.crowns}
+          </span>
+          <Link to="/progress?tab=stats" className="inline-flex min-h-11 items-center" aria-label={`วันนี้ ${game.todayXp} จาก ${game.goal} XP`}>
+            <Ring value={Math.min(1, game.todayXp / game.goal)} size={44}>
+              <span className="text-xs font-bold">{game.todayXp >= game.goal ? '✓' : game.todayXp}</span>
+            </Ring>
+          </Link>
+        </div>
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="tablist" aria-label="เลือกวิชา">
+          {subjects.map((s) => (
+            <button
+              key={s.id}
+              role="tab"
+              aria-selected={s.id === subject.id}
+              onClick={() => { sounds.tap(); setSubjectId(s.id!); }}
+              className="chip"
+            >
+              <span className="h-2.5 w-2.5 rounded-full" style={{ background: s.color }} aria-hidden />
+              {s.name}
+              <span className="text-xs opacity-80">{Math.round(share(s.id!) * 100)}%</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {game.todayXp < game.goal && (
+        <section className="card flex items-center gap-3 py-3">
+          <Zap size={ICON.lg} className="shrink-0 fill-amber-300 text-amber-500" aria-hidden />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold">เป้าหมายวันนี้ {game.todayXp}/{game.goal} XP</p>
+            <ProgressBar value={game.todayXp / game.goal} color="#f59e0b" className="mt-1" />
+          </div>
+        </section>
+      )}
+
+      {todayTask.length > 0 && (
+        <Link to="/today" className="card flex items-center gap-3 bg-primary/10 py-3">
+          <CalendarDays size={ICON.lg} className="shrink-0 text-primary" aria-hidden />
+          <span className="min-w-0 flex-1 text-sm"><b>ตามปฏิทินครูวันนี้:</b> {todayTask.map((t) => t.title).join(' · ')}</span>
+          <ChevronRight size={ICON.md} aria-hidden />
+        </Link>
+      )}
+
+      <div className="space-y-8 pb-6">
+        {units.map((u) => (
+          <Unit key={u.chapterKey} unit={u} color={subject.color} onPick={(s) => { sounds.tap(); setOpen(s); }} currentRef={currentRef} />
+        ))}
+      </div>
+
+      {open && (
+        <div className="fixed inset-0 z-40 flex items-end bg-fg/40" role="dialog" aria-modal="true" aria-labelledby="step-title" onClick={() => setOpen(null)}>
+          <div className="animate-slide-up mx-auto w-full max-w-2xl rounded-t-[1.75rem] bg-card p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <p className="text-sm font-semibold" style={{ color: subject.color }}>{KIND_LABEL[open.kind]}</p>
+                <h2 id="step-title" className="text-xl font-bold">{open.title}</h2>
+                <p className="text-sm text-muted-fg">
+                  {open.kind === 'learn' ? `${open.size} การ์ด` : open.kind === 'test' ? `${open.size} ข้อ คละทั้งบท` : `${open.size} ข้อ`}
+                  {open.answered > 0 && !open.done ? ` · ทำแล้ว ${open.answered}` : ''}
+                </p>
+              </div>
+              <button className="btn-ghost h-11 w-11 p-0" onClick={() => setOpen(null)} aria-label="ปิด"><X size={ICON.md} aria-hidden /></button>
+            </div>
+            {open.done && <div className="mt-2"><Stars n={open.stars} size={22} /></div>}
+            {open.locked ? (
+              <p className="mt-4 flex items-center gap-2 rounded-2xl bg-muted p-3 text-sm"><Lock size={ICON.sm} aria-hidden /> ผ่านด่านก่อนหน้าในบทนี้ก่อนนะ</p>
+            ) : (
+              <button className="btn-cta mt-4 w-full py-3 text-lg" onClick={() => start(open)} autoFocus>
+                {open.done ? 'ฝึกอีกครั้ง' : open.answered ? 'ทำต่อ' : 'เริ่มเลย'}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+function Unit({ unit, color, onPick, currentRef }: { unit: PathUnit; color: string; onPick: (s: PathStep) => void; currentRef: React.RefObject<HTMLButtonElement> }) {
+  return (
+    <section aria-label={unit.title}>
+      <header className="mb-5 flex items-center gap-3 rounded-[1.5rem] p-4 text-white shadow-[0_5px_0_0_rgb(0_0_0/0.18)]" style={{ background: color }}>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-lg leading-snug font-bold">{unit.title}</h2>
+          <p className="text-sm text-white/90">ผ่าน {unit.doneSteps}/{unit.steps.length} ด่าน</p>
+        </div>
+        {unit.crown && <Crown size={32} className="shrink-0 fill-amber-300 text-amber-200" aria-label="ได้มงกุฎ" />}
+      </header>
+      <ol className="flex flex-col items-center gap-5">
+        {unit.steps.map((s, i) => {
+          const Icon = s.locked ? Lock : s.done && s.kind !== 'test' ? Check : KIND_ICON[s.kind];
+          const big = s.kind === 'test';
+          return (
+            <li key={s.id} className={`relative flex flex-col items-center ${s.current ? 'mt-8' : ''}`} style={{ transform: `translateX(${OFFSETS[i % OFFSETS.length]}px)` }}>
+              {s.current && (
+                <span className="animate-float absolute -top-9 z-[1] rounded-xl border-2 border-border bg-card px-3 py-1 text-sm font-bold whitespace-nowrap shadow-sm" style={{ color }} aria-hidden>
+                  เริ่มตรงนี้
+                </span>
+              )}
+              <button
+                ref={s.current ? currentRef : undefined}
+                onClick={() => onPick(s)}
+                aria-label={`${KIND_LABEL[s.kind]}: ${s.title}${s.done ? `, ผ่านแล้ว ${s.stars} ดาว` : s.locked ? ', ยังล็อก' : s.current ? ', ด่านถัดไป' : ''}`}
+                className={`grid place-items-center rounded-full border-4 transition-transform duration-150 active:translate-y-1 ${big ? 'h-20 w-20' : 'h-[4.25rem] w-[4.25rem]'} ${s.current ? 'animate-pulse-ring' : ''}`}
+                style={
+                  s.locked
+                    ? { background: 'var(--color-muted)', borderColor: 'var(--color-border)', color: 'var(--color-muted-fg)', boxShadow: '0 5px 0 0 var(--color-border)' }
+                    : s.done
+                      ? { background: color, borderColor: 'white', color: 'white', boxShadow: '0 5px 0 0 rgb(0 0 0 / 0.25)' }
+                      : { background: 'white', borderColor: color, color, boxShadow: `0 5px 0 0 ${color}` }
+                }
+              >
+                <Icon size={big ? 34 : 28} strokeWidth={2.5} aria-hidden />
+              </button>
+              <span className="mt-1.5 min-h-4 text-xs font-semibold text-muted-fg">
+                {s.done ? <Stars n={s.stars} /> : KIND_LABEL[s.kind]}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}

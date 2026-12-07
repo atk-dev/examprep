@@ -1,3 +1,4 @@
+import { saveFile } from '../native/files';
 import { useRef, useState } from 'react';
 import { CalendarDays, FileUp, Library, TriangleAlert } from 'lucide-react';
 import { db } from '../db/db';
@@ -10,13 +11,7 @@ import { ICON } from './ui';
 
 const SUBJECT_TH: Record<string, string> = { math: 'คณิต', thai: 'ไทย', science: 'วิทย์', english: 'อังกฤษ', social: 'สังคม' };
 
-function download(bytes: Uint8Array, name: string) {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([bytes.slice().buffer as ArrayBuffer], { type: 'application/zip' }));
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-}
+const download = (bytes: Uint8Array, name: string) => saveFile(bytes, name, 'application/zip');
 
 function Errors({ errors }: { errors: string[] }) {
   if (!errors.length) return null;

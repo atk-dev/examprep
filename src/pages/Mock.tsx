@@ -1,3 +1,4 @@
+import { useWakeLock } from '../native/wakeLock';
 import { AlarmClock, Timer } from 'lucide-react';
 import { CardTitle, ICON, PageTitle, Segmented } from '../components/ui';
 import { mockTotal } from '../plan/progress';
@@ -90,6 +91,7 @@ function MockExams({ data }: { data: AppData }) {
       t -= x.minutes * 60;
     }
   }
+  useWakeLock(!!timer);
   const startTimer = () => db.mockExams.put({ ...(rec ?? { n, date: mock.date, scores: {} }), timerStartedAt: Date.now() });
   const stopTimer = () => rec && db.mockExams.put({ ...rec, timerStartedAt: undefined });
 
@@ -328,6 +330,7 @@ function Running({ data, set }: { data: AppData; set: MockSet }) {
     }
   }, [left, set.id]);
   const warn = left <= 60;
+  useWakeLock(left > 0);
 
   return (
     <>

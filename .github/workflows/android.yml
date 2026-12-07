@@ -1,0 +1,83 @@
+name: Android app
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write # publish the APK as a GitHub release
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      HAS_KEY: ${{ secrets.ANDROID_KEYSTORE_B64 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - uses: android-actions/setup-android@v3
+
+      - run: npm ci
+      - run: npm test
+      - name: Version (package.json version + build number)
+        run: echo "VERSION_NAME=$(node -p "require('./package.json').version").${{ github.run_number }}" >> "$GITHUB_ENV"
+      - name: Build web app and copy it into the Android project
+        run: npm run build:android
+
+      - name: Release key from secrets
+        if: env.HAS_KEY == 'true'
+        run: |
+          echo "${{ secrets.ANDROID_KEYSTORE_B64 }}" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+
+      - name: Build APK
+        working-directory: android
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/examprep.apk"
+
+      - name: Check the APK (package, version, signature)
+        run: |
+          BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          "$BT/aapt" dump badging "$RUNNER_TEMP/examprep.apk" | head -3
+          "$BT/apksigner" verify --print-certs "$RUNNER_TEMP/examprep.apk" | head -3
+          {
+            echo "### APK"
+            "$BT/aapt" dump badging "$RUNNER_TEMP/examprep.apk" | head -1
+            if [ "$HAS_KEY" = "true" ]; then echo "Signed with the release key."; else echo "⚠️ Signed with a temporary debug key (release key secrets not set): for testing only, not published."; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: examprep-apk
+          path: ${{ runner.temp }}/examprep.apk
+
+      - name: Publish release (main only, release key only)
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && env.HAS_KEY == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="$VERSION_NAME"
+          gh release create "android-v$V" "$RUNNER_TEMP/examprep.apk" \
+            --target "$GITHUB_SHA" --latest \
+            --title "แอป Android $V" \
+            --notes "ติดตั้ง examprep.apk บนโทรศัพท์ Android (อนุญาต \"ติดตั้งแอปที่ไม่รู้จัก\" ครั้งแรก) · ติดตั้งทับเวอร์ชันเดิมได้ ข้อมูลยังอยู่ครบ"

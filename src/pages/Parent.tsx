@@ -1,3 +1,5 @@
+import { saveFile, shareText as shareTextNative } from '../native/files';
+import { isNative } from '../native/platform';
 import { ArrowLeft, CircleCheck, Image, Lock, MessageCircle, TriangleAlert, Users } from 'lucide-react';
 import { ICON, PageTitle, Toast } from '../components/ui';
 import { useState } from 'react';
@@ -101,7 +103,9 @@ export default function Parent({ data }: { data: AppData }) {
     const [, ...rest] = text.split('\n');
     const blob = await reportImage('รายงานประจำสัปดาห์', `${formatThai(week.from)} – ${formatThai(week.to)}`, rest);
     const file = new File([blob], `report-${today}.png`, { type: 'image/png' });
-    if (navigator.canShare?.({ files: [file] })) {
+    if (isNative) {
+      await saveFile(blob, file.name, 'image/png');
+    } else if (navigator.canShare?.({ files: [file] })) {
       await navigator.share({ files: [file] }).catch(() => {});
     } else {
       const a = document.createElement('a');
@@ -113,12 +117,7 @@ export default function Parent({ data }: { data: AppData }) {
   }
 
   async function shareText() {
-    if (navigator.share) {
-      await navigator.share({ text }).catch(() => {});
-    } else {
-      await navigator.clipboard.writeText(text);
-      flash('คัดลอกรายงานแล้ว วางใน LINE ได้เลย');
-    }
+    if ((await shareTextNative(text)) === 'copied') flash('คัดลอกรายงานแล้ว วางใน LINE ได้เลย');
   }
 
   return (

@@ -18,6 +18,8 @@ export interface Settings {
   mockMinutesPerProblem?: number;
   /** Daily reminder time, HH:mm. */
   reminderTime?: string;
+  /** Android app: show a daily notification at reminderTime. */
+  notifyDaily?: boolean;
   /** Last time a backup was exported (ms). */
   lastBackupAt?: number;
   /** 'plan' = an imported study plan drives Today; 'auto' (default) = daily quota. */

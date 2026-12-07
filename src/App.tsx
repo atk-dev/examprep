@@ -1,4 +1,8 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
+import { initShell } from './native/shell';
+import { isNative } from './native/platform';
+import { onReminderTap, syncReminders } from './native/reminders';
+import { todayISO } from './logic/dates';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { db } from './db/db';
 import { seedIfEmpty } from './db/actions';
@@ -16,8 +20,31 @@ import Mock from './pages/Mock';
 export default function App() {
   useEffect(() => {
     seedIfEmpty(db);
+    initShell();
+    onReminderTap();
   }, []);
   const data = useAppData();
+
+  // Android: keep the next 30 days of reminders in step with settings and the plan.
+  const latest = useRef(data);
+  latest.current = data;
+  const s = data?.settings;
+  const reminderKey = s ? [s.notifyDaily, s.reminderTime, s.examDate, s.restWeekdays.join(','), s.planMode, data?.plan?.title, data?.plan?.tasks.length].join('|') : '';
+  useEffect(() => {
+    if (!isNative || !reminderKey) return;
+    syncReminders(latest.current?.settings, latest.current?.planMode ? latest.current.plan : null, todayISO()).catch(() => {});
+  }, [reminderKey]);
+  useEffect(() => {
+    if (!isNative) return;
+    let remove: (() => void) | undefined;
+    import('@capacitor/app').then(({ App: CapApp }) =>
+      CapApp.addListener('resume', () => {
+        const d = latest.current;
+        syncReminders(d?.settings, d?.planMode ? d.plan : null, todayISO()).catch(() => {});
+      }).then((h) => (remove = () => h.remove())),
+    );
+    return () => remove?.();
+  }, []);
 
   if (!data)
     return (

@@ -1,7 +1,10 @@
-import { CalendarPlus, Download, Settings as SettingsIcon, Trash2, Upload } from 'lucide-react';
+import { saveFile } from '../native/files';
+import { APK_URL, isNative } from '../native/platform';
+import { notificationPermission } from '../native/reminders';
+import { CalendarPlus, Download, Smartphone, Settings as SettingsIcon, Trash2, Upload } from 'lucide-react';
 import { ICON, PageTitle, Toast } from '../components/ui';
 import { BankImport, PlanImport } from '../components/ImportPanels';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { db } from '../db/db';
 import { saveSettings } from '../db/actions';
 import { exportBackupZip, importBackup, readBackupFile } from '../db/backup';
@@ -28,12 +31,21 @@ export default function SettingsPage({ data }: { data: AppData }) {
     setTimeout(() => setMsg(''), 3000);
   };
 
-  function download(blob: Blob, name: string) {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = name;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  const download = (blob: Blob, name: string) => saveFile(blob, name, blob.type);
+  const [perm, setPerm] = useState<string>('');
+  useEffect(() => {
+    if (isNative) notificationPermission().then(setPerm);
+  }, []);
+
+  async function toggleNotify(on: boolean) {
+    if (on) {
+      const p = await notificationPermission(true);
+      setPerm(p);
+      if (p !== 'granted') return flash('ต้องอนุญาตการแจ้งเตือนในการตั้งค่าของโทรศัพท์ก่อน');
+    }
+    await db.settings.update('main', { notifyDaily: on, reminderTime: s.reminderTime ?? '19:00' });
+    setS({ ...s, notifyDaily: on });
+    flash(on ? 'เปิดแจ้งเตือนทุกวันแล้ว ✓' : 'ปิดแจ้งเตือนแล้ว');
   }
 
   async function doExport() {
@@ -220,6 +232,25 @@ export default function SettingsPage({ data }: { data: AppData }) {
         })}
       </section>
 
+      {isNative ? (
+        <section className="card space-y-3">
+          <h2 className="text-lg font-bold">แจ้งเตือน</h2>
+          <label className="flex min-h-11 items-center justify-between gap-3">
+            <span>
+              <span className="block font-semibold">แจ้งเตือนทุกวัน</span>
+              <span className="block text-sm text-muted-fg">บอกงานของวันนั้นตามแผน ข้ามวันพัก และเตือนคืนก่อนวันสอบจำลอง/วันสอบ</span>
+            </span>
+            <input type="checkbox" role="switch" className="h-7 w-7 shrink-0 accent-[var(--color-primary)]"
+              checked={!!s.notifyDaily} onChange={(e) => toggleNotify(e.target.checked)} aria-label="แจ้งเตือนทุกวัน" />
+          </label>
+          <div>
+            <label className="label" htmlFor="set-reminder-app">เวลาเตือน</label>
+            <input id="set-reminder-app" type="time" className="input" value={s.reminderTime ?? '19:00'}
+              onChange={async (e) => { setS({ ...s, reminderTime: e.target.value }); await db.settings.update('main', { reminderTime: e.target.value }); }} />
+          </div>
+          {perm === 'denied' && <p className="text-sm font-semibold text-danger" role="alert">โทรศัพท์ไม่อนุญาตการแจ้งเตือน · เปิดได้ที่ การตั้งค่า → แอป → ตะลุยโจทย์ ม.1 → การแจ้งเตือน</p>}
+        </section>
+      ) : (
       <section className="card space-y-2">
         <h2 className="text-lg font-bold">แจ้งเตือน</h2>
         <p className="text-sm text-muted-fg">
@@ -239,6 +270,19 @@ export default function SettingsPage({ data }: { data: AppData }) {
           <button className="btn-primary" onClick={doReminder}><CalendarPlus size={ICON.md} aria-hidden /> เพิ่มลงปฏิทิน</button>
         </div>
         <p className="text-xs text-muted-fg">ถ้าเปลี่ยนเวลา ให้ลบนัดเดิมในปฏิทินก่อนเพิ่มใหม่</p>
+      </section>
+      )}
+
+      <section className="card space-y-2">
+        <h2 className="flex items-center gap-2 text-lg font-bold"><Smartphone size={ICON.md} className="text-primary" aria-hidden /> แอป Android</h2>
+        {isNative ? (
+          <p className="text-sm text-muted-fg">เวอร์ชัน {__APP_VERSION__} · อัปเดตได้โดยติดตั้งไฟล์ใหม่ทับ ข้อมูลยังอยู่ครบ</p>
+        ) : (
+          <p className="text-sm text-muted-fg">ใช้งานออฟไลน์ได้เต็มที่ มีแจ้งเตือนทุกวัน · ข้อมูลในเว็บกับในแอปแยกกัน ย้ายด้วยการสำรอง (ส่งออก) แล้วนำเข้าในแอป</p>
+        )}
+        <a className="btn-ghost w-full" href={APK_URL} target="_blank" rel="noopener noreferrer">
+          <Download size={ICON.md} aria-hidden /> {isNative ? 'ดาวน์โหลดเวอร์ชันล่าสุด' : 'ดาวน์โหลดแอป Android (.apk)'}
+        </a>
       </section>
 
       <section className="card space-y-2">

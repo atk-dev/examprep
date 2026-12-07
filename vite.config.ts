@@ -6,6 +6,8 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 // BASE_PATH is set by the GitHub Pages workflow (e.g. /examprep/).
 const base = process.env.BASE_PATH ?? '/';
+// CAPACITOR=1 builds the web assets for the Android app: served from the APK, so no service worker.
+const isApp = process.env.CAPACITOR === '1';
 
 export default defineConfig({
   base,
@@ -13,6 +15,7 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
+      disable: isApp,
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg'],
       manifest: {
@@ -27,6 +30,9 @@ export default defineConfig({
       },
     }),
   ],
+  define: {
+    __APP_VERSION__: JSON.stringify(process.env.VERSION_NAME ?? process.env.npm_package_version ?? '0.0.0'),
+  },
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts'],

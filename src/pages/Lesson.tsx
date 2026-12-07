@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import Mascot from '../components/Mascot';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { ArrowRight, BookOpen, Check, CircleHelp, Clock, Flame, Lightbulb, Star, Target, X, Zap } from 'lucide-react';
 import { db } from '../db/db';
@@ -129,6 +130,7 @@ function Finish({ done, subject, onAgain }: { done: Done; subject: Subject; onAg
   return (
     <div className="mx-auto flex min-h-dvh max-w-2xl flex-col items-center justify-center gap-5 px-4 py-8 text-center">
       <Confetti run />
+      <Mascot mood={pct >= 70 ? 'cheer' : 'think'} size={132} className="animate-pop" />
       <div className="flex gap-2" role="img" aria-label={`ได้ ${stars} ดาว`}>
         {[1, 2, 3].map((i) => (
           <Star key={i} size={i === 2 ? 72 : 56} strokeWidth={2} aria-hidden
@@ -470,10 +472,13 @@ export function QuestionLesson({ step, subject, data, mode = 'path', items }: { 
             )
           ) : (
             <>
-              <p className={`flex items-center gap-2 font-display text-2xl font-bold ${(self ?? correct) ? 'text-success' : 'text-danger'}`} role="status">
+              <div className="flex items-center gap-3">
+              <Mascot mood={(self ?? correct) ? 'happy' : 'think'} size={52} className="shrink-0" />
+              <p className={`flex min-w-0 flex-1 items-center gap-2 font-display text-2xl font-bold ${(self ?? correct) ? 'text-success' : 'text-danger'}`} role="status">
                 {(self ?? correct) ? <Check size={28} strokeWidth={3} aria-hidden /> : <X size={28} strokeWidth={3} aria-hidden />}
                 <RichText format={q.format} text={(self ?? correct) ? ['ยอดเยี่ยม!', 'ถูกต้อง!', 'เก่งมาก!'][idx % 3] : q.type === 'flash' ? (recall ? quickAnswerText(q) : 'ไม่เป็นไร เดี๋ยวทวนอีกรอบ') : q.type === 'match' ? 'จับคู่ครบแล้ว แต่มีผิดบ้าง' : quickType ? quickAnswerText(q) : isChoice && !noKey ? `คำตอบคือข้อ ${answers.map((a) => label(a - 1)).join(', ')}` : q.type === 'short' && !noKey ? `คำตอบคือ ${q.answer}` : 'ไว้ทวนอีกครั้ง'} />
               </p>
+              </div>
               {q.solution && (
                 <details className="max-h-48 overflow-y-auto rounded-2xl bg-card/80 px-3">
                   <summary className="flex min-h-11 cursor-pointer items-center gap-2 font-semibold"><Lightbulb size={ICON.sm} aria-hidden /> ดูเฉลย</summary>

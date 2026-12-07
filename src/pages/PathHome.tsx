@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import Mascot from '../components/Mascot';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowDownUp, BookOpen, RotateCcw, Snowflake, CalendarDays, Check, ChevronRight, Crown, Dumbbell, Flame, Layers, Library, Lock, Puzzle, Sprout, Star, ToggleRight, Trophy, TextCursorInput, X, Zap } from 'lucide-react';
 import type { AppData } from '../hooks/useAppData';
@@ -73,7 +74,8 @@ export default function PathHome({ data }: { data: AppData }) {
 
   if (!subject) {
     return (
-      <section className="card space-y-2 text-center">
+      <section className="card flex flex-col items-center space-y-2 text-center">
+        <Mascot mood="think" size={110} />
         <h1 className="text-xl font-bold">ยังไม่มีบทเรียน</h1>
         <p className="text-sm text-muted-fg">ใช้แผนของครูหรือเพิ่มหัวข้อในหน้าตั้งค่า แล้วนำเข้าคลังข้อสอบ</p>
         <Link to="/settings" className="btn-primary">ไปที่ตั้งค่า</Link>

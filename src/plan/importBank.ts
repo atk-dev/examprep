@@ -3,6 +3,7 @@ import type { ExamDB } from '../db/db';
 import type { Figure, Passage, Question, Topic } from '../types';
 import { choiceImage, validateBank, type BankFile } from './bankSchema';
 import { ensureAutoExercises } from '../logic/autoExercises';
+import { checkMathQuestion, type MathIssue } from '../logic/mathCheck';
 
 const MAX_BYTES = 300 * 1024 * 1024;
 const MIME: Record<string, string> = {
@@ -42,6 +43,8 @@ export interface BankRead {
     lessons: number;
     basic: number;
     bySubject: Record<string, number>;
+    /** Math that looks wrong: unpaired $, LaTeX in plain text, sums that don't add up, keys that disagree. */
+    mathIssues: MathIssue[];
   } | null;
 }
 
@@ -115,6 +118,7 @@ export function readBank(bytes: Uint8Array): BankRead {
       lessons: bank.lessons?.length ?? 0,
       basic: bank.questions.filter((q) => bank.exams.find((e) => e.id === q.exam)?.level === 'basic').length,
       bySubject,
+      mathIssues: bank.questions.flatMap((q) => checkMathQuestion({ ...q, format: q.format ?? bank.textFormat })),
     },
   };
 }

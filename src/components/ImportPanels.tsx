@@ -158,6 +158,14 @@ export function BankImport({ onApplied }: { onApplied?: (n: number) => void }) {
             {sum.withAnswer < sum.questions && <li>ข้อที่ไม่มีเฉลย นักเรียนตรวจเองจากคำอธิบาย</li>}
             {sum.needsReview > 0 && <li className="text-warning">{sum.needsReview} ข้อควรตรวจกับหนังสือ (จะมีป้ายเตือนในข้อนั้น)</li>}
           </ul>
+          {sum.mathIssues.length > 0 && (
+            <details className="rounded-2xl bg-warning-bg px-3 text-sm">
+              <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-warning">สูตร/สมการที่ควรตรวจ {sum.mathIssues.length} จุด</summary>
+              <ul className="max-h-60 space-y-1 overflow-y-auto pb-2">
+                {sum.mathIssues.slice(0, 100).map((m, i) => <li key={i}><span className="font-semibold">{m.where}</span> · {m.message}</li>)}
+              </ul>
+            </details>
+          )}
           {progress ? (
             <p className="text-sm font-semibold" role="status">กำลังย่อรูป {progress[0]}/{progress[1]}…</p>
           ) : (

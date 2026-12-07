@@ -38,7 +38,8 @@ Versions 1.1, 1.2 and 1.3 only **add optional fields or types**, so older files 
 | `subject` | Any id of letters/digits (`math`, `chemistry`, `aptitude`). `math thai science english social` get Thai names and colors automatically; give others a name in `subjects`. |
 | `type` | `choice` (one answer) · `multi` (several answers, `answer: [1, 3]`) · `short` (typed answer, compared ignoring spaces/case) · `open` (written, self-graded against `solution`). |
 | `answer` | 1-based choice number(s), or text for `short`. `null` = no key: the student self-grades. |
-| `format: "rich"` | In `text`, choices, `solution` and passages: `**bold**`, `__underline__`, `*italic*`, `$LaTeX$` math (e.g. `$\frac{3}{4}$`, `$x^2$`, `$\sqrt{2}$`). Write `\$` for a literal dollar sign. Plain files are shown exactly as written. |
+| `format: "rich"` | In `text`, choices, `solution` and passages: `**bold**`, `__underline__`, `*italic*`, `$LaTeX$` math (e.g. `$\frac{3}{4}$`, `$x^2$`, `$\sqrt{2}$`). Write `\$` for a literal dollar sign. Plain files are shown as written, except fractions. |
+| Fractions | Always drawn stacked, in plain or rich text: `3/4`, mixed `2 1/3`, `½`, and `3/4` inside `$…$`. Dates (`27/3/2570`), long numbers (`2569/70`) and word slashes (`กม./ชม.`) are left alone. |
 | `choices[]` | A string, or `{ "text": "…", "image": "figures/…" }` for picture choices. |
 | `image`, `audio` | Paths inside the zip. Images: PNG/JPG/WebP, or SVG only if the source already has vector art (never redrawn). Audio: MP3/M4A/OGG/WAV. |
 | `points`, `tags`, `page`, `source` | Shown with the question ("ที่มา: book · หน้า 52"); tags help find weak areas. |
@@ -150,3 +151,18 @@ sets. It is rebuilt whenever a bank is imported.
 > - Check ids are unique, JSON is valid, every image/audio path exists in the zip, and each exam's question count
 >   matches the paper.
 > - `report.md`: per exam, question count per subject, answers present, figures, audio, and the `needsReview` list.
+
+## Checking the math
+
+Before importing, check a bank file for math mistakes:
+
+```
+npm run check:math -- path/to/bank.zip
+```
+
+It lists `$` signs that aren't paired, LaTeX the app can't draw, LaTeX in a question that isn't `"rich"`,
+worked sums that don't add up (`3/4 + 1/8 = 5/8`), and answer keys that disagree with the arithmetic the
+question asks for (`2 1/2 × 4 = ?` keyed to `8`). Only plain arithmetic is checked; anything with letters
+or units is skipped. The app runs the same check when a bank is imported, and in
+**ตั้งค่า → คลังข้อสอบ → ตรวจสูตรและสมการคณิต** for the bank already in the app.
+

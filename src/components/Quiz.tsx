@@ -13,6 +13,7 @@ import FigureImage from './FigureImage';
 import AudioClip from './AudioClip';
 import RichText, { plainOf } from './RichText';
 import { choiceImage, choiceText } from '../plan/bankSchema';
+import { normAnswer as norm } from '../logic/richText';
 import { CardTitle, ICON, ProgressBar } from './ui';
 
 interface Props {
@@ -27,7 +28,6 @@ interface Props {
   minutes?: number | null;
 }
 
-const norm = (s: string) => s.replace(/\s+/g, '').toLowerCase();
 
 /** The 1-based correct choice numbers of a choice/multi question (empty for other types). */
 export function choiceAnswers(q: Question | undefined): number[] {
@@ -218,7 +218,7 @@ export default function Quiz({ topic, subject, nos: nosProp, questions, passages
           <div className="space-y-3" aria-live="polite">
             <p className={`flex items-center gap-2 rounded-2xl p-3 font-display text-lg font-bold ${correct ? 'bg-success-bg text-success' : 'bg-danger-bg text-danger'}`}>
               {correct ? <Check size={ICON.lg} strokeWidth={3} aria-hidden /> : <X size={ICON.lg} strokeWidth={3} aria-hidden />}
-              {correct ? 'ถูกต้อง!' : isChoice && !noKey ? `ยังไม่ถูก · คำตอบคือข้อ ${answers.map((a) => label(a - 1)).join(', ')}` : q.type === 'short' && !noKey ? `ยังไม่ถูก · คำตอบคือ ${q.answer}` : 'ไว้ทวนอีกครั้ง'}
+              <RichText format={q.format} text={correct ? 'ถูกต้อง!' : isChoice && !noKey ? `ยังไม่ถูก · คำตอบคือข้อ ${answers.map((a) => label(a - 1)).join(', ')}` : q.type === 'short' && !noKey ? `ยังไม่ถูก · คำตอบคือ ${q.answer}` : 'ไว้ทวนอีกครั้ง'} />
             </p>
             {q.solution && (
               <details open={!correct} className="rounded-2xl bg-primary/10 p-3">

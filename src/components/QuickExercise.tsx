@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Check, RotateCw, ThumbsDown, ThumbsUp, X } from 'lucide-react';
 import type { Question } from '../types';
-import RichText from './RichText';
+import RichText, { plainOf } from './RichText';
+import { normAnswer, normAnswer as norm } from '../logic/richText';
 import { ICON } from './ui';
 import { buzz, sounds } from '../native/sound';
 
@@ -35,7 +36,7 @@ export function seededShuffle<T>(list: T[], seed: string): T[] {
   return out;
 }
 
-export const norm = (s: string) => s.replace(/\s+/g, '').toLowerCase();
+export { normAnswer as norm };
 
 /** What to show under "not quite": the right answer in the exercise's own terms. */
 export function quickAnswerText(q: Question): string {
@@ -175,7 +176,7 @@ function Match({ q, seed, checked, onResult }: Props) {
     const bad = miss && (side === 'l' ? miss.l === i : miss.r === i);
     return (
       <button key={`${side}${i}`} disabled={done || checked} aria-pressed={active} onClick={() => tap(side, i)}
-        aria-label={`${text}${done ? ' (จับคู่แล้ว)' : ''}`}
+        aria-label={`${plainOf(text, q.format)}${done ? ' (จับคู่แล้ว)' : ''}`}
         className={`min-h-16 w-full rounded-2xl border-2 px-3 py-2 text-base leading-snug font-semibold transition-[transform,background-color,border-color,opacity] active:translate-y-0.5 disabled:cursor-default ${
           done ? 'border-success/40 bg-success-bg text-success opacity-60' : bad ? 'animate-shake border-danger bg-danger-bg text-danger' : active ? 'border-primary bg-primary/10 text-primary shadow-[0_4px_0_0_var(--color-primary)]' : 'border-border bg-card shadow-[0_4px_0_0_var(--color-border)]'
         }`}>
@@ -258,7 +259,7 @@ function FillBank({ q, seed, checked, onResult }: Props) {
               <button
                 disabled={checked || placed[i] === undefined}
                 onClick={() => { sounds.tap(); update(placed.slice(0, i)); }}
-                aria-label={placed[i] !== undefined ? `ช่องที่ ${i + 1}: ${pool[placed[i]].w} (แตะเพื่อเอาออก)` : `ช่องที่ ${i + 1} ว่าง`}
+                aria-label={placed[i] !== undefined ? `ช่องที่ ${i + 1}: ${plainOf(pool[placed[i]].w, q.format)} (แตะเพื่อเอาออก)` : `ช่องที่ ${i + 1} ว่าง`}
                 className={`mx-1 inline-flex min-h-11 min-w-20 items-center justify-center rounded-xl border-b-4 px-2 align-middle font-bold ${
                   checked ? (placed[i] !== undefined && norm(pool[placed[i]].w) === norm(answer[i]) ? 'border-success text-success' : 'border-danger text-danger') : placed[i] !== undefined ? 'border-primary bg-primary/10 text-primary' : 'border-border bg-muted'
                 }`}>
@@ -268,7 +269,7 @@ function FillBank({ q, seed, checked, onResult }: Props) {
           </span>
         ))}
       </p>
-      <WordPool pool={pool} placed={placed} disabled={checked || placed.length >= answer.length} onPick={(p) => { sounds.tap(); update([...placed, p]); }} />
+      <WordPool format={q.format} pool={pool} placed={placed} disabled={checked || placed.length >= answer.length} onPick={(p) => { sounds.tap(); update([...placed, p]); }} />
     </div>
   );
 }
@@ -288,7 +289,7 @@ function Order({ q, seed, checked, onResult }: Props) {
         {placed.map((p, k) => (
           <li key={p}>
             <button disabled={checked} onClick={() => { sounds.tap(); update(placed.filter((x) => x !== p)); }}
-              aria-label={`ลำดับที่ ${k + 1}: ${pool[p].w} (แตะเพื่อเอาออก)`}
+              aria-label={`ลำดับที่ ${k + 1}: ${plainOf(pool[p].w, q.format)} (แตะเพื่อเอาออก)`}
               className={`flex min-h-12 w-full items-center gap-3 rounded-2xl border-2 px-3 text-left font-semibold ${
                 checked ? (norm(pool[p].w) === norm(items[k]) ? 'border-success bg-success-bg text-success' : 'border-danger bg-danger-bg text-danger') : 'border-primary bg-primary/10'
               }`}>
@@ -298,20 +299,20 @@ function Order({ q, seed, checked, onResult }: Props) {
           </li>
         ))}
       </ol>
-      <WordPool pool={pool} placed={placed} disabled={checked} onPick={(p) => { sounds.tap(); update([...placed, p]); }} />
+      <WordPool format={q.format} pool={pool} placed={placed} disabled={checked} onPick={(p) => { sounds.tap(); update([...placed, p]); }} />
     </div>
   );
 }
 
-function WordPool({ pool, placed, disabled, onPick }: { pool: { w: string }[]; placed: number[]; disabled: boolean; onPick: (p: number) => void }) {
+function WordPool({ pool, placed, disabled, onPick, format }: { pool: { w: string }[]; placed: number[]; disabled: boolean; onPick: (p: number) => void; format?: Question['format'] }) {
   return (
     <div className="flex flex-wrap justify-center gap-2" role="group" aria-label="คำให้เลือก">
       {pool.map((t, p) => {
         const used = placed.includes(p);
         return (
-          <button key={p} disabled={disabled || used} onClick={() => onPick(p)} aria-hidden={used || undefined} tabIndex={used ? -1 : undefined}
+          <button key={p} disabled={disabled || used} onClick={() => onPick(p)} aria-label={plainOf(t.w, format)} aria-hidden={used || undefined} tabIndex={used ? -1 : undefined}
             className={`min-h-12 rounded-2xl border-2 px-4 text-lg font-semibold transition-transform active:translate-y-0.5 ${used ? 'invisible' : 'border-border bg-card shadow-[0_4px_0_0_var(--color-border)] disabled:opacity-50'}`}>
-            {t.w}
+            <RichText text={t.w} format={format} />
           </button>
         );
       })}

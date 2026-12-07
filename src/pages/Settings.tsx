@@ -15,6 +15,39 @@ import { reminderICS } from '../logic/reminders';
 import TopicEditor from '../components/TopicEditor';
 import type { AppData } from '../hooks/useAppData';
 import type { Settings } from '../types';
+import { checkMathQuestion, type MathIssue } from '../logic/mathCheck';
+
+/** Checks the math of the questions already in the app (KaTeX loads only for this). */
+function MathCheck() {
+  const [issues, setIssues] = useState<MathIssue[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  async function run() {
+    setBusy(true);
+    const [{ default: katex }, qs] = await Promise.all([import('katex'), db.questions.toArray()]);
+    const parse = (tex: string) => katex.renderToString(tex, { throwOnError: true });
+    setIssues(qs.filter((q) => !q.tags?.includes('auto')).flatMap((q) => checkMathQuestion({ id: q.setKey, no: q.no, type: q.type, text: q.text, format: q.format, choices: q.choices, answer: q.answer, solution: q.solution }, parse)));
+    setBusy(false);
+  }
+  return (
+    <div className="space-y-2">
+      <button className="btn-ghost w-full" onClick={run} disabled={busy}>{busy ? 'กำลังตรวจ…' : 'ตรวจสูตรและสมการคณิต'}</button>
+      {issues && (
+        <div role="status" className="text-sm">
+          {issues.length === 0 ? (
+            <p className="font-semibold text-success">สูตรและสมการถูกต้องทั้งหมด ✓</p>
+          ) : (
+            <>
+              <p className="font-semibold text-warning">พบ {issues.length} จุดที่ควรตรวจกับหนังสือ</p>
+              <ul className="mt-1 max-h-72 space-y-1 overflow-y-auto">
+                {issues.slice(0, 200).map((m, i) => <li key={i}><span className="font-semibold">{m.where}</span> · {m.message}</li>)}
+              </ul>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function SettingsPage({ data }: { data: AppData }) {
   const [s, setS] = useState<Settings>(data.settings!);
@@ -144,6 +177,7 @@ export default function SettingsPage({ data }: { data: AppData }) {
           {data.questions.length ? `มีโจทย์ในแอป ${data.questions.length} ข้อ · นำเข้าใหม่จะแทนที่ของเดิม (ประวัติการทำโจทย์ยังอยู่)` : 'ยังไม่มีโจทย์ในแอป'}
         </p>
         <BankImport />
+        {data.questions.length > 0 && <MathCheck />}
       </section>
 
       <section className="card space-y-3">

@@ -472,7 +472,7 @@ export function QuestionLesson({ step, subject, data, mode = 'path', items }: { 
             <>
               <p className={`flex items-center gap-2 font-display text-2xl font-bold ${(self ?? correct) ? 'text-success' : 'text-danger'}`} role="status">
                 {(self ?? correct) ? <Check size={28} strokeWidth={3} aria-hidden /> : <X size={28} strokeWidth={3} aria-hidden />}
-                {(self ?? correct) ? ['ยอดเยี่ยม!', 'ถูกต้อง!', 'เก่งมาก!'][idx % 3] : q.type === 'flash' ? (recall ? quickAnswerText(q) : 'ไม่เป็นไร เดี๋ยวทวนอีกรอบ') : q.type === 'match' ? 'จับคู่ครบแล้ว แต่มีผิดบ้าง' : quickType ? quickAnswerText(q) : isChoice && !noKey ? `คำตอบคือข้อ ${answers.map((a) => label(a - 1)).join(', ')}` : q.type === 'short' && !noKey ? `คำตอบคือ ${q.answer}` : 'ไว้ทวนอีกครั้ง'}
+                <RichText format={q.format} text={(self ?? correct) ? ['ยอดเยี่ยม!', 'ถูกต้อง!', 'เก่งมาก!'][idx % 3] : q.type === 'flash' ? (recall ? quickAnswerText(q) : 'ไม่เป็นไร เดี๋ยวทวนอีกรอบ') : q.type === 'match' ? 'จับคู่ครบแล้ว แต่มีผิดบ้าง' : quickType ? quickAnswerText(q) : isChoice && !noKey ? `คำตอบคือข้อ ${answers.map((a) => label(a - 1)).join(', ')}` : q.type === 'short' && !noKey ? `คำตอบคือ ${q.answer}` : 'ไว้ทวนอีกครั้ง'} />
               </p>
               {q.solution && (
                 <details className="max-h-48 overflow-y-auto rounded-2xl bg-card/80 px-3">

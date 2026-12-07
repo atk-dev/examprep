@@ -48,6 +48,11 @@ export const TEST_SIZE = 10;
 export const starsFor = (correct: number, total: number) => (total === 0 ? 3 : correct / total >= 0.9 ? 3 : correct / total >= 0.7 ? 2 : 1);
 
 const chunk = (nos: number[], n: number) => Array.from({ length: Math.ceil(nos.length / n) }, (_, i) => nos.slice(i * n, i * n + n));
+/** Like chunk, but evenly sized (9 by 8 → 5 + 4, not 8 + 1). */
+const balanced = (nos: number[], n: number) => {
+  const parts = Math.ceil(nos.length / n);
+  return Array.from({ length: parts }, (_, i) => nos.slice(Math.round((i * nos.length) / parts), Math.round(((i + 1) * nos.length) / parts)));
+};
 
 interface Input {
   /** This subject's topics, all kinds (chapters, pretests, extras and chapter-linked sets). */
@@ -104,7 +109,8 @@ export function buildPath({ topics, questionsByTopic, statesByTopic, lessons, re
     const styleTotal = new Map<StepStyle, number>();
     for (const b of basic) styleTotal.set(b.style, (styleTotal.get(b.style) ?? 0) + Math.ceil(b.nos.length / STYLE_SIZE[b.style]));
     for (const { style, t, nos } of basic) {
-      chunk(nos, STYLE_SIZE[style]).forEach((part, i) => {
+      // 'mixed' keeps plain chunks so 1.2 step ids still cover the same questions.
+      (style === 'mixed' ? chunk : balanced)(nos, STYLE_SIZE[style]).forEach((part, i) => {
         const n = (styleCount.get(style) ?? 0) + 1;
         styleCount.set(style, n);
         // 'mixed' keeps the 1.2 step ids so earlier results still count.
@@ -114,7 +120,7 @@ export function buildPath({ topics, questionsByTopic, statesByTopic, lessons, re
     }
     const own = [...(questionsByTopic.get(topic.id!)?.keys() ?? [])].sort((a, b) => a - b);
     if (own.length) {
-      chunk(own, LESSON_SIZE).forEach((part, i) => questionStep('practice', `p-${i}`, `ฝึก ข้อ ${part[0]}–${part[part.length - 1]}`, topic, part));
+      chunk(own, LESSON_SIZE).forEach((part, i) => questionStep('practice', `p-${i}`, part.length > 1 ? `ฝึก ข้อ ${part[0]}–${part[part.length - 1]}` : `ฝึก ข้อ ${part[0]}`, topic, part));
     } else {
       const nos = Array.from({ length: topic.problemCount }, (_, i) => i + 1);
       const answered = answeredIn(topic, nos);

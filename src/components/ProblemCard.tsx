@@ -9,6 +9,7 @@ import { PencilLine } from 'lucide-react';
 import { plainOf } from './RichText';
 import { Check, StickyNote, X } from 'lucide-react';
 import { ICON } from './ui';
+import { isQuick } from './QuickExercise';
 
 const STATUS: Record<ProblemState['status'], { label: string; cls: string }> = {
   wrong: { label: 'รอทวน', cls: 'bg-danger-bg text-danger' },
@@ -42,7 +43,7 @@ export default function ProblemCard({ state: s, topic, subject, note, question }
           </div>
         </div>
         {question ? (
-          <Link to={`/log?topic=${topic.id}&from=${s.problemNo}&to=${s.problemNo}&review=1`} className="btn-primary shrink-0" aria-label={`ทำข้อ ${s.problemNo} ใหม่ในแอป`}>
+          <Link to={isQuick(question) || topic.chapterKey ? `/redo/${topic.id}/${s.problemNo}` : `/log?topic=${topic.id}&from=${s.problemNo}&to=${s.problemNo}&review=1`} className="btn-primary shrink-0" aria-label={`ทำข้อ ${s.problemNo} ใหม่ในแอป`}>
             <PencilLine size={ICON.sm} aria-hidden /> ทำใหม่
           </Link>
         ) : (

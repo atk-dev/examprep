@@ -1,14 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { BookOpen, CalendarDays, Check, ChevronRight, Crown, Dumbbell, Flame, Library, Lock, Sprout, Star, Trophy, X, Zap } from 'lucide-react';
+import { ArrowDownUp, BookOpen, CalendarDays, Check, ChevronRight, Crown, Dumbbell, Flame, Layers, Library, Lock, Puzzle, Sprout, Star, ToggleRight, Trophy, TextCursorInput, X, Zap } from 'lucide-react';
 import type { AppData } from '../hooks/useAppData';
 import { useGame } from '../hooks/useGame';
-import type { PathStep, PathUnit } from '../logic/path';
+import { STYLE_TITLE, type PathStep, type PathUnit, type StepStyle } from '../logic/path';
 import { ICON, ProgressBar, Ring } from '../components/ui';
 import { sounds } from '../native/sound';
 
 const KIND_ICON = { learn: BookOpen, basic: Sprout, practice: Dumbbell, test: Trophy, book: Library } as const;
 const KIND_LABEL = { learn: 'สรุป', basic: 'พื้นฐาน', practice: 'ฝึก', test: 'ด่านท้ายบท', book: 'จากหนังสือ' } as const;
+const STYLE_ICON: Record<StepStyle, typeof Sprout> = { flash: Layers, match: Puzzle, tf: ToggleRight, fill: TextCursorInput, order: ArrowDownUp, mixed: Sprout };
+const stepIcon = (s: PathStep) => (s.style ? STYLE_ICON[s.style] : KIND_ICON[s.kind]);
+const stepLabel = (s: PathStep) => (s.style && s.style !== 'mixed' ? STYLE_TITLE[s.style] : KIND_LABEL[s.kind]);
+const stepSize = (s: PathStep) =>
+  s.kind === 'learn' ? `${s.size} การ์ด` : s.kind === 'test' ? `${s.size} ข้อ คละทั้งบท` : s.style === 'flash' ? `${s.size} บัตรคำ` : s.style === 'match' ? `จับคู่ ${s.size} ชุด` : `${s.size} ข้อ`;
 // Zig-zag like a trail: horizontal offset (px) for each node in a unit.
 const OFFSETS = [0, 44, 72, 44, 0, -44, -72, -44];
 
@@ -137,10 +142,10 @@ export default function PathHome({ data }: { data: AppData }) {
           <div className="animate-slide-up mx-auto w-full max-w-2xl rounded-t-[1.75rem] bg-card p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-start justify-between gap-2">
               <div>
-                <p className="text-sm font-semibold" style={{ color: subject.color }}>{KIND_LABEL[open.kind]}</p>
+                <p className="text-sm font-semibold" style={{ color: subject.color }}>{stepLabel(open)}</p>
                 <h2 id="step-title" className="text-xl font-bold">{open.title}</h2>
                 <p className="text-sm text-muted-fg">
-                  {open.kind === 'learn' ? `${open.size} การ์ด` : open.kind === 'test' ? `${open.size} ข้อ คละทั้งบท` : `${open.size} ข้อ`}
+                  {stepSize(open)}
                   {open.answered > 0 && !open.done ? ` · ทำแล้ว ${open.answered}` : ''}
                 </p>
               </div>
@@ -173,7 +178,7 @@ function Unit({ unit, color, onPick, currentRef }: { unit: PathUnit; color: stri
       </header>
       <ol className="flex flex-col items-center gap-5">
         {unit.steps.map((s, i) => {
-          const Icon = s.locked ? Lock : s.done && s.kind !== 'test' ? Check : KIND_ICON[s.kind];
+          const Icon = s.locked ? Lock : s.done && s.kind !== 'test' ? Check : stepIcon(s);
           const big = s.kind === 'test';
           return (
             <li key={s.id} className={`relative flex flex-col items-center ${s.current ? 'mt-8' : ''}`} style={{ transform: `translateX(${OFFSETS[i % OFFSETS.length]}px)` }}>
@@ -185,7 +190,7 @@ function Unit({ unit, color, onPick, currentRef }: { unit: PathUnit; color: stri
               <button
                 ref={s.current ? currentRef : undefined}
                 onClick={() => onPick(s)}
-                aria-label={`${KIND_LABEL[s.kind]}: ${s.title}${s.done ? `, ผ่านแล้ว ${s.stars} ดาว` : s.locked ? ', ยังล็อก' : s.current ? ', ด่านถัดไป' : ''}`}
+                aria-label={`${stepLabel(s)}: ${s.title}${s.done ? `, ผ่านแล้ว ${s.stars} ดาว` : s.locked ? ', ยังล็อก' : s.current ? ', ด่านถัดไป' : ''}`}
                 className={`grid place-items-center rounded-full border-4 transition-transform duration-150 active:translate-y-1 ${big ? 'h-20 w-20' : 'h-[4.25rem] w-[4.25rem]'} ${s.current ? 'animate-pulse-ring' : ''}`}
                 style={
                   s.locked
@@ -198,7 +203,7 @@ function Unit({ unit, color, onPick, currentRef }: { unit: PathUnit; color: stri
                 <Icon size={big ? 34 : 28} strokeWidth={2.5} aria-hidden />
               </button>
               <span className="mt-1.5 min-h-4 text-xs font-semibold text-muted-fg">
-                {s.done ? <Stars n={s.stars} /> : KIND_LABEL[s.kind]}
+                {s.done ? <Stars n={s.stars} /> : stepLabel(s)}
               </span>
             </li>
           );

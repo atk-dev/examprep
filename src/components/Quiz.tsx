@@ -1,3 +1,4 @@
+import { useWakeLock } from '../native/wakeLock';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Check, CircleHelp, Lightbulb, RotateCcw, Timer, TriangleAlert, X } from 'lucide-react';
@@ -57,6 +58,7 @@ export default function Quiz({ topic, subject, nos: nosProp, questions, passages
     return () => clearInterval(t);
   }, [minutes]);
 
+  useWakeLock(!!minutes && idx < nos.length);
   const no = nos[idx];
   const q = no !== undefined ? questions.get(no) : undefined;
   const passage = q?.passageId ? passages.get(q.passageId) : undefined;

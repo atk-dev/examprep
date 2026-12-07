@@ -7,3 +7,8 @@ dev-dist
 # Question banks are copyrighted book content: import in the app, never commit
 examprep-questions*
 *.bank.zip
+
+# Android signing keys: keep out of git (stored as GitHub Actions secrets)
+*.jks
+*.keystore
+keystore-secrets.txt

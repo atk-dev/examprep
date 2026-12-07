@@ -1,3 +1,4 @@
+import { BACK_EVENT } from '../native/shell';
 import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Maximize2, X } from 'lucide-react';
@@ -9,6 +10,15 @@ export default function FigureImage({ id, alt, inline = false }: { id: string; a
   const fig = useLiveQuery(() => db.figures.get(id), [id]);
   const [url, setUrl] = useState<string | null>(null);
   const [zoom, setZoom] = useState(false);
+  useEffect(() => {
+    if (!zoom) return;
+    const onBack = (e: Event) => {
+      e.preventDefault();
+      setZoom(false);
+    };
+    window.addEventListener(BACK_EVENT, onBack);
+    return () => window.removeEventListener(BACK_EVENT, onBack);
+  }, [zoom]);
   useEffect(() => {
     if (!fig) return;
     const u = URL.createObjectURL(new Blob([fig.data], { type: fig.mime }));

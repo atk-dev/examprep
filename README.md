@@ -31,6 +31,15 @@ Exam prep tracker for working through a problem book (topic summaries + ~1,600 p
 - **คลังข้อสอบ** (ตั้งค่า → คลังข้อสอบ) imports a zip of questions, choices, answers, solutions and figures ([docs/question-format.md](docs/question-format.md)). Sets with questions are practised inside the app (check answer → book solution → why wrong → ask teacher on Saturday); sets without questions keep the ✓/✗ number grid. Banks stay on the device and are never committed.
 - Backups are now a `.zip` that includes the plan, bank and figures; older `.json` backups still import.
 
+## Android app
+The same app also ships as an Android app (Capacitor), built by GitHub Actions on every push to `main`.
+
+- **Install:** on the phone open **https://github.com/atk-dev/examprep/releases/latest/download/examprep.apk** (also linked in ตั้งค่า → แอป Android), allow "install unknown apps" for the browser once, then install. Update the same way: installing a newer APK over the old one keeps all data.
+- **Moving data from the website:** the app has its own storage. On the website use ตั้งค่า → สำรองข้อมูล → ส่งออก, then in the app ตั้งค่า → นำเข้า (or on first launch: กู้คืนข้อมูล). Import the question bank zip again if it isn't in the backup.
+- **App-only features:** daily notifications (ตั้งค่า → แจ้งเตือน: that day's task from the plan, skipping rest days, plus reminders the evening before mock exams and the exam), backups and reports go to the Android share sheet (Drive, LINE, Files), the back button works inside the app, the screen stays on during timed quizzes and mock exams, and everything works offline (fonts are bundled).
+- **Build locally:** `npm run build:android`, then open `android/` in Android Studio (JDK 21, Android SDK 36).
+- **Signing:** releases are signed with a key stored as Actions secrets `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`. Without them the workflow still builds a debug-signed APK (artifact only, not published). Keep a copy of the keystore: Android only accepts updates signed with the same key.
+
 ## Reminders
 The app has no server, so it can't push notifications. Instead, **ตั้งค่า → แจ้งเตือน → เพิ่มลงปฏิทิน** downloads a calendar file with a daily study alarm (rest days skipped) until the exam, plus the exam day itself. Open it on the phone to add it to the calendar app.
 
@@ -56,3 +65,4 @@ Stack: Vite, React, TypeScript, Tailwind CSS, Dexie (IndexedDB), vite-plugin-pwa
 - **M2** ✅ mistake notebook with filters and notes, stats charts, parent view (PIN) + shareable weekly report
 - **M3** ✅ timed mixed sets, phase-specific guidance, calendar reminders, backup reminder
 - **M4** ✅ teacher's plan as JSON, in-app question bank and quiz, plan calendar, score sheets, mock-exam record
+- **M5** ✅ Android app (Capacitor): notifications, share sheet, back button, offline fonts, APK releases

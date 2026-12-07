@@ -13,6 +13,7 @@ import FigureImage from './FigureImage';
 import AudioClip from './AudioClip';
 import RichText, { plainOf } from './RichText';
 import { choiceImage, choiceText } from '../plan/bankSchema';
+import { normAnswer as norm } from '../logic/richText';
 import { CardTitle, ICON, ProgressBar } from './ui';
 
 interface Props {
@@ -27,13 +28,19 @@ interface Props {
   minutes?: number | null;
 }
 
-const norm = (s: string) => s.replace(/\s+/g, '').toLowerCase();
+
+/** The 1-based correct choice numbers of a choice/multi question (empty for other types). */
+export function choiceAnswers(q: Question | undefined): number[] {
+  if (!q) return [];
+  if (typeof q.answer === 'number') return [q.answer];
+  return Array.isArray(q.answer) ? q.answer.filter((a): a is number => typeof a === 'number') : [];
+}
 
 export function isCorrect(q: Question, picked: number[], typed: string, self: boolean | null) {
   if (q.answer === null || q.answer === '') return self === true; // no key: self-graded
   if (q.type === 'choice') return picked.length === 1 && picked[0] === q.answer;
   if (q.type === 'multi') {
-    const ans = Array.isArray(q.answer) ? q.answer : [q.answer as number];
+    const ans = choiceAnswers(q);
     return picked.length === ans.length && ans.every((a) => picked.includes(a));
   }
   if (q.type === 'short' && q.answer !== null && q.answer !== '') return norm(typed) === norm(String(q.answer));
@@ -73,7 +80,7 @@ export default function Quiz({ topic, subject, nos: nosProp, questions, passages
   const noKey = q ? q.answer === null || q.answer === '' : false;
   const isChoice = q?.type === 'choice' || q?.type === 'multi';
   const canCheck = q && (isChoice ? picked.length > 0 : q.type === 'short' ? typed.trim() !== '' : self !== null);
-  const answers = q ? (Array.isArray(q.answer) ? q.answer : typeof q.answer === 'number' ? [q.answer] : []) : [];
+  const answers = choiceAnswers(q);
   const pick = (n: number) =>
     setPicked((cur) => (q?.type === 'multi' ? (cur.includes(n) ? cur.filter((x) => x !== n) : [...cur, n].sort()) : [n]));
 
@@ -211,7 +218,7 @@ export default function Quiz({ topic, subject, nos: nosProp, questions, passages
           <div className="space-y-3" aria-live="polite">
             <p className={`flex items-center gap-2 rounded-2xl p-3 font-display text-lg font-bold ${correct ? 'bg-success-bg text-success' : 'bg-danger-bg text-danger'}`}>
               {correct ? <Check size={ICON.lg} strokeWidth={3} aria-hidden /> : <X size={ICON.lg} strokeWidth={3} aria-hidden />}
-              {correct ? 'ถูกต้อง!' : isChoice && !noKey ? `ยังไม่ถูก · คำตอบคือข้อ ${answers.map((a) => label(a - 1)).join(', ')}` : q.type === 'short' && !noKey ? `ยังไม่ถูก · คำตอบคือ ${q.answer}` : 'ไว้ทวนอีกครั้ง'}
+              <RichText format={q.format} text={correct ? 'ถูกต้อง!' : isChoice && !noKey ? `ยังไม่ถูก · คำตอบคือข้อ ${answers.map((a) => label(a - 1)).join(', ')}` : q.type === 'short' && !noKey ? `ยังไม่ถูก · คำตอบคือ ${q.answer}` : 'ไว้ทวนอีกครั้ง'} />
             </p>
             {q.solution && (
               <details open={!correct} className="rounded-2xl bg-primary/10 p-3">

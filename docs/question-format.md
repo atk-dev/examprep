@@ -1,8 +1,8 @@
-# Question bank (`examprep-questions` v1.2)
+# Question bank (`examprep-questions` v1.3)
 
 A bank is a **zip**: `examprep-questions.json`, a `figures/` folder (and `audio/` if needed) and an optional `report.md`.
 Import it in **ตั้งค่า → คลังข้อสอบ**. It is stored only on that device; images are shrunk to ≤1000px WebP on import.
-Versions 1.1 and 1.2 only **add optional fields**, so older files stay valid.
+Versions 1.1, 1.2 and 1.3 only **add optional fields or types**, so older files stay valid.
 
 > Question banks made from books are the publisher's content. Keep them out of this repository
 > (`.gitignore` blocks `examprep-questions*`) and out of the published site.
@@ -38,7 +38,8 @@ Versions 1.1 and 1.2 only **add optional fields**, so older files stay valid.
 | `subject` | Any id of letters/digits (`math`, `chemistry`, `aptitude`). `math thai science english social` get Thai names and colors automatically; give others a name in `subjects`. |
 | `type` | `choice` (one answer) · `multi` (several answers, `answer: [1, 3]`) · `short` (typed answer, compared ignoring spaces/case) · `open` (written, self-graded against `solution`). |
 | `answer` | 1-based choice number(s), or text for `short`. `null` = no key: the student self-grades. |
-| `format: "rich"` | In `text`, choices, `solution` and passages: `**bold**`, `__underline__`, `*italic*`, `$LaTeX$` math (e.g. `$\frac{3}{4}$`, `$x^2$`, `$\sqrt{2}$`). Write `\$` for a literal dollar sign. Plain files are shown exactly as written. |
+| `format: "rich"` | In `text`, choices, `solution` and passages: `**bold**`, `__underline__`, `*italic*`, `$LaTeX$` math (e.g. `$\frac{3}{4}$`, `$x^2$`, `$\sqrt{2}$`). Write `\$` for a literal dollar sign. Plain files are shown as written, except fractions. |
+| Fractions | Always drawn stacked, in plain or rich text: `3/4`, mixed `2 1/3`, `½`, and `3/4` inside `$…$`. Dates (`27/3/2570`), long numbers (`2569/70`) and word slashes (`กม./ชม.`) are left alone. |
 | `choices[]` | A string, or `{ "text": "…", "image": "figures/…" }` for picture choices. |
 | `image`, `audio` | Paths inside the zip. Images: PNG/JPG/WebP, or SVG only if the source already has vector art (never redrawn). Audio: MP3/M4A/OGG/WAV. |
 | `points`, `tags`, `page`, `source` | Shown with the question ("ที่มา: book · หน้า 52"); tags help find weak areas. |
@@ -78,20 +79,54 @@ Chapter-linked sets are extra practice: they don't change the book progress tota
 A bank may contain only `lessons` and basic sets; import it after the main bank only if it also contains the main
 questions (each import replaces the previous bank), or merge both into one file.
 
-## Extraction prompt for summaries and basic questions (1.2)
+## Quick exercises (1.3)
+Short, one-tap exercises for the start of a chapter. Put them in a `basic` set linked to the chapter (as in 1.2).
+On the path they are grouped by type, easy first: **บัตรคำ** (flash) → **จับคู่** (match) → **ถูกหรือผิด** (tf) →
+**เติมคำ** (fill) → **เรียงลำดับ** (order) → ordinary basic questions → the book's questions → ด่านท้ายบท.
+
+```jsonc
+{ "type": "flash", "text": "ตัวส่วน", "back": "ตัวเลขด้านล่างของเศษส่วน", "answer": null },
+{ "type": "tf", "text": "3/3 มีค่าน้อยกว่า 1", "answer": false, "solution": "3/3 = 1" },
+{ "type": "match", "text": "จับคู่เศษส่วนกับทศนิยม", "answer": null,
+  "pairs": [{ "left": "1/2", "right": "0.5" }, { "left": "1/4", "right": "0.25" }, { "left": "3/4", "right": "0.75" }] },
+{ "type": "fill", "text": "เศษส่วนที่ตัวเศษน้อยกว่าตัวส่วนเรียกว่าเศษส่วน ___", "answer": ["แท้"], "bank": ["เกิน", "คละ"] },
+{ "type": "order", "text": "เรียงจากน้อยไปมาก", "items": ["1/4", "1/3", "1/2", "1"], "answer": null }
+```
+(each also has the usual `id`, `exam`, `subject`, `no`)
+
+| Type | Needs | How it is answered |
+|---|---|---|
+| `flash` | `text` (front), `back` | flip, then "จำได้" / "ยังไม่แม่น" (self-graded) |
+| `tf` | `answer`: `true` / `false` | tap ถูก or ผิด |
+| `match` | `pairs`: 2–6 `{ left, right }` | tap matching tiles; right first time = no wrong taps |
+| `fill` | one `___` per blank in `text`, `answer`: one word per blank, optional `bank` of wrong words | tap words into the blanks |
+| `order` | `items`: 2–8 in the correct order | tap them in order (shown shuffled) |
+
+Keep every side short (a word or a short phrase, ≤ 40 characters) so it fits a tile on a phone.
+
+**Made automatically:** even without 1.3 content, the app builds a "แบบฝึกง่าย" set for each chapter from its
+own short multiple-choice questions (no picture, passage or "ถูกทุกข้อ" answer): up to 10 flash cards
+(question → answer), 10 true/false statements (the question with the right or a wrong choice) and 3 matching
+sets. It is rebuilt whenever a bank is imported.
+
+## Extraction prompt for summaries and quick exercises (1.3)
 
 > Read the chapter summary pages (`[เนื้อหา]` files) in `<folder>` and the existing `examprep-questions.json`.
-> Add to that same file (keep everything already in it; set `"version": 1.2` and `"textFormat": "rich"`):
+> Add to that same file (keep everything already in it; set `"version": 1.3` and `"textFormat": "rich"`):
 > 1. For each chapter, one entry in `lessons` with `chapter` = the chapter's exam id (e.g. `prep-math-04`):
 >    3–8 short cards, one idea per card, **copied or closely condensed from the book's summary** (no new facts),
 >    key words in `**bold**`, math in `$LaTeX$`, a cropped PNG figure when the page has a diagram.
-> 2. For each chapter, a basic set `exams[]: { "id": "<chapter>-basic", "chapter": "<chapter>", "level": "basic" }`
->    with 5–10 easy one-step questions that check the summary's key points (definitions, simple examples, reading
->    a figure). Use only facts from the summary, 4 choices, `answer` and a one-line `solution` that points back
->    to the summary. Number them 1, 2, 3… within the set. Mark every one `needsReview: true` with
->    `reviewNote: "สร้างจากสรุป ควรตรวจ"` so a parent or teacher can check them.
+> 2. For each chapter, a quick set `exams[]: { "id": "<chapter>-quick", "title": "แบบฝึก<ชื่อบท>", "chapter": "<chapter>", "level": "basic" }`
+>    with, from the summary's key terms and facts only:
+>    - 6–10 `flash` cards (`text` = term or question, `back` = short definition/answer),
+>    - 2–3 `match` items with 3–5 `pairs` each (term ↔ meaning, fraction ↔ decimal, word ↔ example…),
+>    - 6–10 `tf` statements, about half true and half false, each false one with a one-line `solution` giving the fact,
+>    - 3–6 `fill` sentences with one or two `___` blanks, `answer` words and 2–3 plausible wrong words in `bank`,
+>    - 1–3 `order` items (steps of a method, a sequence, smallest → largest) with 3–6 `items`.
+>    Keep every text short (a phone screen; tiles ≤ 40 characters). Number them 1, 2, 3… within the set.
+>    Mark every one `needsReview: true` with `reviewNote: "สร้างจากสรุป ควรตรวจ"`.
 > 3. Keep ids unique and every image path present; re-zip as `examprep-questions.zip` with `figures\` and
->    `report.md` (add per chapter: cards, basic questions).
+>    `report.md` (add per chapter: cards and quick exercises by type).
 
 ## Extraction prompt (for a Claude session on the computer that has the exam files)
 
@@ -116,3 +151,18 @@ questions (each import replaces the previous bank), or merge both into one file.
 > - Check ids are unique, JSON is valid, every image/audio path exists in the zip, and each exam's question count
 >   matches the paper.
 > - `report.md`: per exam, question count per subject, answers present, figures, audio, and the `needsReview` list.
+
+## Checking the math
+
+Before importing, check a bank file for math mistakes:
+
+```
+npm run check:math -- path/to/bank.zip
+```
+
+It lists `$` signs that aren't paired, LaTeX the app can't draw, LaTeX in a question that isn't `"rich"`,
+worked sums that don't add up (`3/4 + 1/8 = 5/8`), and answer keys that disagree with the arithmetic the
+question asks for (`2 1/2 × 4 = ?` keyed to `8`). Only plain arithmetic is checked; anything with letters
+or units is skipped. The app runs the same check when a bank is imported, and in
+**ตั้งค่า → คลังข้อสอบ → ตรวจสูตรและสมการคณิต** for the bank already in the app.
+

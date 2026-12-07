@@ -22,7 +22,7 @@ export default function PlanToday({ data }: { data: AppData }) {
   const gap = taskGap(data.tasks, today, data.taskCtx);
   const next = data.tasks.find((t) => t.date > today && t.type !== 'saturday');
   const due = dueReviews(data.states, today);
-  const days = streak(data.attempts, today);
+  const days = streak(data.attempts, today, data.xpDays);
   const minutes = data.dailyLogs.find((l) => l.date === today)?.minutes ?? 0;
   const lastMock = [...data.mockExams].reverse().find((m) => mockTotal(m));
   const target = s.profile?.targetScore;

@@ -1,10 +1,11 @@
 /**
- * Question bank format `examprep-questions`, version 1, 1.1 or 1.2.
+ * Question bank format `examprep-questions`, version 1, 1.1, 1.2 or 1.3.
  * Each version only adds optional fields, so older files stay valid.
  * 1.2: sets can belong to a chapter with a level (basic → practice → exam), and `lessons`
  * carry summary cards shown before a chapter's questions on the learning path.
+ * 1.3: quick exercise types — flash (card), tf (true/false), match (pairs), fill (blanks), order (arrange).
  */
-export type QuestionType = 'choice' | 'multi' | 'short' | 'open';
+export type QuestionType = 'choice' | 'multi' | 'short' | 'open' | 'flash' | 'tf' | 'match' | 'fill' | 'order';
 export type TextFormat = 'plain' | 'rich';
 
 /** A choice is plain text, or text and/or a picture (1.1). */
@@ -61,8 +62,16 @@ export interface BankQuestion {
   passage?: string | null;
   text: string;
   choices?: BankChoice[];
-  /** choice: 1-based index · multi: list of indexes · short: text · null: unknown (self-graded). */
-  answer: number | number[] | string | null;
+  /** choice: 1-based index · multi: list of indexes · short: text · tf: true/false · fill: words for the blanks · null: unknown (self-graded). */
+  answer: number | number[] | string | string[] | boolean | null;
+  /** 1.3 flash: back of the card. */
+  back?: string;
+  /** 1.3 match: 3–6 pairs. */
+  pairs?: { left: string; right: string }[];
+  /** 1.3 order: items in the correct order. */
+  items?: string[];
+  /** 1.3 fill: extra wrong words for the word bank. */
+  bank?: string[];
   solution?: string;
   topic?: string;
   image?: string;
@@ -77,7 +86,7 @@ export interface BankQuestion {
 }
 export interface BankFile {
   format: 'examprep-questions';
-  version: 1 | 1.1 | 1.2;
+  version: 1 | 1.1 | 1.2 | 1.3;
   /** 1.1: display names/colors for subject ids. */
   subjects?: { id: string; name: string; color?: string }[];
   /** 1.1: default text format for every question/passage (default "plain"). */
@@ -89,7 +98,7 @@ export interface BankFile {
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-const TYPES = new Set(['choice', 'multi', 'short', 'open']);
+const TYPES = new Set(['choice', 'multi', 'short', 'open', 'flash', 'tf', 'match', 'fill', 'order']);
 const LEVELS = new Set(['basic', 'practice', 'exam']);
 const FORMATS = new Set(['plain', 'rich']);
 const SUBJECT_ID = /^[a-z0-9][a-z0-9_-]*$/i;
@@ -110,7 +119,7 @@ export function validateBank(raw: unknown, files: Set<string>): { bank: BankFile
   };
   if (!isObj(raw)) return { bank: null, errors: ['ไฟล์ไม่ใช่ JSON object'] };
   if (raw.format !== 'examprep-questions') err('format', 'ต้องเป็น "examprep-questions"');
-  if (raw.version !== 1 && raw.version !== 1.1 && raw.version !== 1.2) err('version', 'รองรับเวอร์ชัน 1, 1.1 และ 1.2');
+  if (![1, 1.1, 1.2, 1.3].includes(raw.version as number)) err('version', 'รองรับเวอร์ชัน 1, 1.1, 1.2 และ 1.3');
   if (raw.textFormat !== undefined && !FORMATS.has(raw.textFormat as string)) err('textFormat', 'ต้องเป็น "plain" หรือ "rich"');
   if (raw.subjects !== undefined) {
     if (!Array.isArray(raw.subjects)) err('subjects', 'ต้องเป็นรายการ');
@@ -200,6 +209,25 @@ export function validateBank(raw: unknown, files: Set<string>): { bank: BankFile
           err(at, `คำตอบต้องเป็นรายการเลขตัวเลือก 1–${n} เช่น [1, 3]`);
         }
       }
+    }
+    const strList = (v: unknown) => Array.isArray(v) && v.every((x) => typeof x === 'string' && x.trim() !== '');
+    if (q.type === 'flash' && (typeof q.back !== 'string' || !q.back.trim())) err(at, 'บัตรคำต้องมีด้านหลัง (back)');
+    if (q.type === 'tf' && typeof q.answer !== 'boolean') err(at, 'ข้อถูก/ผิดต้องมีคำตอบ true หรือ false');
+    if (q.type === 'match') {
+      const pairs = Array.isArray(q.pairs) ? q.pairs : [];
+      if (pairs.length < 2 || pairs.length > 6) err(at, 'จับคู่ต้องมี 2–6 คู่ (pairs)');
+      if (pairs.some((p) => !isObj(p) || typeof p.left !== 'string' || typeof p.right !== 'string' || !p.left.trim() || !p.right.trim())) {
+        err(at, 'แต่ละคู่ต้องเป็น { "left": "...", "right": "..." }');
+      }
+    }
+    if (q.type === 'fill') {
+      const blanks = typeof q.text === 'string' ? q.text.split('___').length - 1 : 0;
+      if (!blanks) err(at, 'ข้อเติมคำต้องมีช่องว่าง ___ ในโจทย์');
+      else if (!strList(q.answer) || (q.answer as string[]).length !== blanks) err(at, `คำตอบต้องเป็นรายการคำ ${blanks} คำ ตามจำนวนช่อง ___`);
+      if (q.bank !== undefined && !strList(q.bank)) err(at, 'bank ต้องเป็นรายการคำ');
+    }
+    if (q.type === 'order' && (!strList(q.items) || (q.items as string[]).length < 2 || (q.items as string[]).length > 8)) {
+      err(at, 'ข้อเรียงลำดับต้องมี items 2–8 รายการ เรียงตามลำดับที่ถูก');
     }
   });
 

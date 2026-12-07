@@ -1,4 +1,4 @@
-import type { Attempt, ISODate, MistakeReason, ProblemState, Subject, Topic } from '../types';
+import type { Attempt, ISODate, MistakeReason, ProblemState, Subject, Topic, XpDay } from '../types';
 import { addDaysISO } from './dates';
 
 export interface TopicProgress {
@@ -69,16 +69,43 @@ export function subjectProgress(subjects: Subject[], topics: Topic[], states: Pr
     });
 }
 
-/** Consecutive days with at least one attempt, ending today (or yesterday if nothing yet today). */
-export function streak(attempts: Attempt[], today: ISODate): number {
-  const days = new Set(attempts.map((a) => a.date));
-  let d = days.has(today) ? today : addDaysISO(today, -1);
-  let n = 0;
-  while (days.has(d)) {
-    n++;
-    d = addDaysISO(d, -1);
+/** Consecutive days of practice ending today (or yesterday if nothing yet today), bridged by streak freezes. */
+export function streak(attempts: Attempt[], today: ISODate, xpDays: XpDay[] = []): number {
+  return streakInfo(attempts, today, xpDays).days;
+}
+
+/** One streak freeze per this much XP, holding at most FREEZE_MAX; a missed day uses one up automatically. */
+export const FREEZE_XP = 200;
+export const FREEZE_MAX = 2;
+
+export function streakInfo(attempts: Attempt[], today: ISODate, xpDays: XpDay[] = []) {
+  const active = new Set(attempts.map((a) => a.date));
+  for (const d of xpDays) if (d.xp > 0) active.add(d.date);
+  const xpBy = new Map(xpDays.map((d) => [d.date, d.xp]));
+  const first = [...active, ...xpDays.map((d) => d.date)].filter((d) => d <= today).sort()[0];
+  let days = 0;
+  let freezes = 0;
+  let total = 0;
+  const frozen: ISODate[] = [];
+  if (first) {
+    for (let d = first; d <= today; d = addDaysISO(d, 1)) {
+      if (active.has(d)) days++;
+      else if (d === today) {
+        // today isn't over yet
+      } else if (days > 0 && freezes > 0) {
+        freezes--;
+        frozen.push(d);
+      } else {
+        days = 0;
+        frozen.length = 0;
+      }
+      const before = total;
+      total += xpBy.get(d) ?? 0;
+      const earned = Math.floor(total / FREEZE_XP) - Math.floor(before / FREEZE_XP);
+      freezes = Math.min(FREEZE_MAX, freezes + earned);
+    }
   }
-  return n;
+  return { days, freezes, frozen, nextFreezeIn: FREEZE_XP - (total % FREEZE_XP) };
 }
 
 export function mistakeBreakdown(attempts: Attempt[]): Record<MistakeReason, number> {

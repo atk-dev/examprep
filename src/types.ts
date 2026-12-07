@@ -159,14 +159,27 @@ export interface MockExam {
 }
 
 /** A question from an imported bank. Linked to a topic through `setKey` = Topic.key. */
+/** choice/multi/short/open come from the book; flash/tf/match/fill/order are quick exercises (1.3). */
+export type QuestionType = 'choice' | 'multi' | 'short' | 'open' | 'flash' | 'tf' | 'match' | 'fill' | 'order';
+export const QUICK_TYPES: readonly QuestionType[] = ['flash', 'tf', 'match', 'fill', 'order'];
+
 export interface Question {
   key: string; // `${setKey}:${no}`
   setKey: string;
   no: number;
-  type: 'choice' | 'multi' | 'short' | 'open';
+  type: QuestionType;
   text: string;
   choices?: (string | { text?: string; image?: string })[];
-  answer: number | number[] | string | null;
+  /** choice: 1-based index · multi: indexes · short: text · tf: true/false · fill: one word per blank · null: self-graded. */
+  answer: number | number[] | string | string[] | boolean | null;
+  /** flash: the back of the card. */
+  back?: string;
+  /** match: pairs to connect (3–6). */
+  pairs?: { left: string; right: string }[];
+  /** order: the items in the correct order (shuffled on screen). */
+  items?: string[];
+  /** fill: extra wrong words for the word bank. */
+  bank?: string[];
   /** 'rich' = **bold**, __underline__, *italic*, $LaTeX$ */
   format?: 'plain' | 'rich';
   points?: number;

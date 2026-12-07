@@ -1,7 +1,12 @@
 import type { ISODate, LessonResult, XpDay } from '../types';
 
-/** XP: a new question right on the first try 10, a redo or review right 5, a finished step +5, all correct +5 more. */
-export const XP = { first: 10, redo: 5, step: 5, perfect: 5, learn: 10 } as const;
+/**
+ * XP: a book question right on the first try 10, a redo or review right 5; quick exercises (cards, pairs, true/false,
+ * fill, order) half that, so the real exam-style work is worth more. A finished step +5, all correct +5 more.
+ */
+export const XP = { first: 10, redo: 5, quick: 5, quickRedo: 2, step: 5, perfect: 5, learn: 10 } as const;
+/** The daily goal also asks for this many book (exam-style) questions, not only quick drills. */
+export const REAL_GOAL = 5;
 export const DEFAULT_GOAL = 50;
 export const GOALS = [30, 50, 100] as const;
 

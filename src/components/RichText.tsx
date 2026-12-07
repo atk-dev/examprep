@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { hasMath, parseRich, richToPlain, type RichToken } from '../logic/richText';
+import { hasMath, latexToPlain, parseText, richToPlain, type RichToken } from '../logic/richText';
 
 type Katex = typeof import('katex');
 let katexPromise: Promise<Katex> | null = null;
@@ -14,7 +14,7 @@ function render(tokens: RichToken[], katex: Katex | null, key = ''): React.React
     const k = `${key}${i}`;
     if (t.t === 'text') return t.v;
     if (t.t === 'math') {
-      if (!katex) return <code key={k} className="rounded bg-muted px-1">{t.v}</code>;
+      if (!katex) return <span key={k}>{latexToPlain(t.v)}</span>;
       // Display style keeps fractions full size, easier to read on a phone.
       const html = katex.renderToString(`\\displaystyle ${t.v}`, { throwOnError: false, output: 'htmlAndMathml' });
       return <span key={k} dangerouslySetInnerHTML={{ __html: html }} />;
@@ -26,7 +26,10 @@ function render(tokens: RichToken[], katex: Katex | null, key = ''): React.React
   });
 }
 
-/** Question text: plain, or rich (bold / underline / italic / LaTeX) when the bank says so. */
+/**
+ * Question text: plain, or rich (bold / underline / italic / LaTeX) when the bank says so.
+ * Either way, fractions such as "3/4" or "2 1/3" are drawn stacked.
+ */
 export default function RichText({ text, format, className = '', as: Tag = 'span', id }: {
   text: string;
   format?: 'plain' | 'rich';
@@ -34,17 +37,17 @@ export default function RichText({ text, format, className = '', as: Tag = 'span
   as?: 'span' | 'p' | 'div';
   id?: string;
 }) {
-  const tokens = useMemo(() => (format === 'rich' ? parseRich(text) : null), [text, format]);
-  const needsKatex = !!tokens && hasMath(tokens);
+  const tokens = useMemo(() => parseText(text ?? '', format), [text, format]);
+  const needsKatex = hasMath(tokens);
   const [katex, setKatex] = useState<Katex | null>(null);
   useEffect(() => {
     if (needsKatex) loadKatex().then(setKatex).catch(() => {});
   }, [needsKatex]);
   return (
     <Tag id={id} className={`whitespace-pre-wrap ${className}`}>
-      {tokens ? render(tokens, katex) : text}
+      {render(tokens, katex)}
     </Tag>
   );
 }
 
-export const plainOf = (text: string, format?: 'plain' | 'rich') => (format === 'rich' ? richToPlain(parseRich(text)) : text);
+export const plainOf = (text: string, format?: 'plain' | 'rich') => richToPlain(parseText(text, format));

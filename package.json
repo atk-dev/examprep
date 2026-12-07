@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc -b",
-    "build:android": "tsc -b && CAPACITOR=1 vite build && cap sync android"
+    "build:android": "tsc -b && CAPACITOR=1 vite build && cap sync android",
+    "check:math": "vite-node scripts/check-math.ts"
   },
   "dependencies": {
     "@capacitor/android": "8.6.2",

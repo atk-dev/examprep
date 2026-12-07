@@ -1,8 +1,9 @@
 import { useMemo } from 'react';
 import type { AppData } from './useAppData';
 import { buildPath, type PathUnit } from '../logic/path';
-import { DEFAULT_GOAL, levelOf, totalXp, xpOn } from '../logic/game';
-import { streak } from '../logic/stats';
+import { DEFAULT_GOAL, REAL_GOAL, levelOf, totalXp, xpOn } from '../logic/game';
+import { isQuick } from '../components/QuickExercise';
+import { streakInfo } from '../logic/stats';
 import { todayISO } from '../logic/dates';
 
 /** Game state derived from the app data: XP, level, daily goal, streak and each subject's path. */
@@ -25,13 +26,22 @@ export function useGame(data: AppData) {
     }
     const xp = totalXp(data.xpDays);
     const goal = data.settings?.dailyGoalXp ?? DEFAULT_GOAL;
+    const todayXp = xpOn(data.xpDays, today);
+    // Book/exam-style questions answered today (marks from the book count too); quick drills don't.
+    const todayReal = data.attempts.filter((a) => a.date === today && !isQuick(data.questionsByTopic.get(a.topicId)?.get(a.problemNo))).length;
+    const streakNow = streakInfo(data.attempts, today, data.xpDays);
     return {
       today,
       xp,
-      todayXp: xpOn(data.xpDays, today),
+      todayXp,
       goal,
+      todayReal,
+      realGoal: REAL_GOAL,
+      goalMet: todayXp >= goal && todayReal >= REAL_GOAL,
       level: levelOf(xp),
-      streak: streak(data.attempts, today),
+      streak: streakNow.days,
+      freezes: streakNow.freezes,
+      nextFreezeIn: streakNow.nextFreezeIn,
       paths,
       results,
       crowns: [...paths.values()].flat().filter((u) => u.crown).length,

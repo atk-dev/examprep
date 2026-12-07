@@ -50,7 +50,8 @@ export default function Log({ data }: { data: AppData }) {
     [quizKey], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const showQuiz = inRange.length > 0 && mode === 'quiz';
-  const subjectTopics = data.topics.filter((t) => t.subjectId === subjectId);
+  // Path-only sets (quick exercises, basic sets linked to a chapter) are practised on the path, not logged here.
+  const subjectTopics = data.topics.filter((t) => t.subjectId === subjectId && !t.chapterKey);
   const startAt = topicId ? data.firstUntried(topicId) : 1;
 
   const tp = useMemo(

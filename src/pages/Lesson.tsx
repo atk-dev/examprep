@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
-import { ArrowRight, Check, CircleHelp, Clock, Flame, Lightbulb, Star, Target, X, Zap } from 'lucide-react';
+import { ArrowRight, BookOpen, Check, CircleHelp, Clock, Flame, Lightbulb, Star, Target, X, Zap } from 'lucide-react';
 import { db } from '../db/db';
 import { addXp, saveLessonResult, saveMarks, setAskTeacher } from '../db/actions';
 import type { AppData } from '../hooks/useAppData';
@@ -9,13 +9,15 @@ import { todayISO } from '../logic/dates';
 import { XP, levelOf } from '../logic/game';
 import { formatClock } from '../logic/mock';
 import { pickTestQuestions, starsFor, type PathStep } from '../logic/path';
+import { dailyReviewPicks } from '../logic/review';
 import { MISTAKE_LABELS } from '../logic/stats';
 import { choiceImage, choiceText } from '../plan/bankSchema';
-import type { LessonCards, MistakeReason, Question, Subject } from '../types';
-import { isCorrect } from '../components/Quiz';
+import type { LessonCards, MistakeReason, Subject } from '../types';
+import { choiceAnswers, isCorrect } from '../components/Quiz';
 import RichText from '../components/RichText';
 import FigureImage from '../components/FigureImage';
 import AudioClip from '../components/AudioClip';
+import QuickExercise, { Flash, FlashGrade, QUICK_HINT, isQuick, norm, quickAnswerText } from '../components/QuickExercise';
 import Confetti from '../components/Confetti';
 import { ICON, ProgressBar } from '../components/ui';
 import { buzz, setSoundEnabled, sounds } from '../native/sound';
@@ -37,15 +39,45 @@ export default function Lesson({ data }: { data: AppData }) {
   if (!found || found.step.kind === 'book') return <Navigate to="/" replace />;
   if (found.step.kind === 'learn') {
     const lesson = data.lessons.find((l) => l.id === found.step.lessonId);
-    return lesson ? <LearnCards lesson={lesson} step={found.step} subject={found.subject} data={data} /> : <Navigate to="/" replace />;
+    return lesson ? <LearnCards key={found.step.key} lesson={lesson} step={found.step} subject={found.subject} data={data} /> : <Navigate to="/" replace />;
   }
-  return <QuestionLesson step={found.step} subject={found.subject} data={data} />;
+  return <QuestionLesson key={found.step.key} step={found.step} subject={found.subject} data={data} />;
 }
 
-function useLeave() {
+/** Redo one question from the review list / notebook in the lesson player (quick types live here, not in บันทึกผล). */
+export function Redo({ data }: { data: AppData }) {
+  const { topicId = '', no = '' } = useParams();
+  const topic = data.topics.find((t) => t.id === Number(topicId));
+  const subject = topic && data.subjects.find((x) => x.id === topic.subjectId);
+  if (!topic || !subject || !data.questionsByTopic.get(topic.id!)?.has(Number(no))) return <Navigate to="/review" replace />;
+  const step: PathStep = {
+    id: `redo-${no}`, key: `redo:${topic.id}:${no}`, kind: 'practice', title: topic.name, chapterKey: topic.chapterKey ?? topic.key ?? '',
+    topicId: topic.id!, nos: [Number(no)], size: 1, answered: 0, done: false, stars: 0, locked: false, current: false,
+  };
+  return <QuestionLesson key={step.key} step={step} subject={subject} data={data} mode="redo" />;
+}
+
+/** Today's review: due misses and check-ins across all chapters, played like a path step. */
+export function DailyReview({ data }: { data: AppData }) {
+  const [picks] = useState(() => {
+    const today = todayISO();
+    return dailyReviewPicks(data.states, (st) => !!data.questionsByTopic.get(st.topicId)?.has(st.problemNo), today);
+  });
+  const first = picks[0] && data.topics.find((t) => t.id === picks[0].topicId);
+  const subject = first && data.subjects.find((x) => x.id === first.subjectId);
+  if (!picks.length || !subject) return <Navigate to="/" replace />;
+  const step: PathStep = {
+    id: 'daily', key: `review:${todayISO()}`, kind: 'practice', title: 'ทบทวนวันนี้', chapterKey: '',
+    size: picks.length, answered: 0, done: false, stars: 0, locked: false, current: false,
+  };
+  return <QuestionLesson step={step} subject={subject} data={data} mode="daily" items={picks.map((p) => ({ topicId: p.topicId, no: p.problemNo }))} />;
+}
+
+function useLeave(review = false) {
   const navigate = useNavigate();
   return () => {
-    if (confirm('ออกจากบทเรียนนี้? ข้อที่ตอบไปแล้วถูกบันทึกไว้')) navigate('/');
+    if (review) navigate(-1);
+    else if (confirm('ออกจากบทเรียนนี้? ข้อที่ตอบไปแล้วถูกบันทึกไว้')) navigate('/');
   };
 }
 
@@ -169,24 +201,42 @@ function LearnCards({ lesson, step, subject, data }: { lesson: LessonCards; step
 }
 
 interface Item {
+  topicId: number;
   no: number;
   retry: number; // 0 = first time in this lesson; later rounds re-ask a missed question
+  /** Known before: a card or fill-in comes back as type-the-answer (recall, not recognition). */
+  recall?: boolean;
 }
 
-function QuestionLesson({ step, subject, data }: { step: PathStep; subject: Subject; data: AppData }) {
-  const leave = useLeave();
+/**
+ * mode 'path': a step of the learning path. 'redo': one question from the review list — no result, no bonus,
+ * straight back. 'daily': today's review across chapters (`items`), finished like a path step.
+ */
+export function QuestionLesson({ step, subject, data, mode = 'path', items }: { step: PathStep; subject: Subject; data: AppData; mode?: 'path' | 'redo' | 'daily'; items?: { topicId: number; no: number }[] }) {
+  const review = mode === 'redo';
+  const leave = useLeave(review);
+  const navigate = useNavigate();
   const game = useGame(data);
-  const topic = data.topics.find((t) => t.id === step.topicId)!;
-  const questions = data.questionsByTopic.get(step.topicId!) ?? new Map<number, Question>();
-  const states = data.statesByTopic.get(step.topicId!);
   const isTest = step.kind === 'test';
   const [run, setRun] = useState(0);
-  const [queue, setQueue] = useState<Item[]>(() => (isTest ? pickTestQuestions(step.nos!, states) : step.nos!).filter((n) => questions.has(n)).map((no) => ({ no, retry: 0 })));
+  const build = (): Item[] => {
+    const list = items ?? (isTest ? pickTestQuestions(step.nos!, data.statesByTopic.get(step.topicId!)) : step.nos!).map((no) => ({ topicId: step.topicId!, no }));
+    return list
+      .filter((x) => data.questionsByTopic.get(x.topicId)?.has(x.no))
+      .map((x) => {
+        const q = data.questionsByTopic.get(x.topicId)!.get(x.no)!;
+        const st = data.statesByTopic.get(x.topicId)?.get(x.no);
+        return { ...x, retry: 0, recall: (q.type === 'flash' || q.type === 'fill') && !!st && st.status !== 'wrong' };
+      });
+  };
+  const [queue, setQueue] = useState<Item[]>(build);
   const firstRound = useRef(queue.length);
   const [idx, setIdx] = useState(0);
   const [picked, setPicked] = useState<number[]>([]);
   const [typed, setTyped] = useState('');
   const [self, setSelf] = useState<boolean | null>(null);
+  const [quick, setQuick] = useState<boolean | null>(null);
+  const [flipped, setFlipped] = useState(false);
   const [checked, setChecked] = useState(false);
   const [reason, setReason] = useState<MistakeReason | undefined>();
   const [combo, setCombo] = useState(0);
@@ -198,15 +248,22 @@ function QuestionLesson({ step, subject, data }: { step: PathStep; subject: Subj
   const [shake, setShake] = useState(0);
 
   const item = queue[idx];
-  const q = item ? questions.get(item.no) : undefined;
-  const correct = q ? isCorrect(q, picked, typed, self) : false;
+  const topic = item ? data.topics.find((t) => t.id === item.topicId) : undefined;
+  const states = item ? data.statesByTopic.get(item.topicId) : undefined;
+  const q = item ? data.questionsByTopic.get(item.topicId)?.get(item.no) : undefined;
+  const itemSubject = data.subjects.find((x) => x.id === topic?.subjectId) ?? subject;
+  const recall = !!item?.recall;
+  const quickType = isQuick(q);
+  const correct = !q ? false : quickType ? quick === true : isCorrect(q, picked, typed, self);
   const noKey = q ? q.answer === null || q.answer === '' : false;
   const isChoice = q?.type === 'choice' || q?.type === 'multi';
-  const answers = q ? (Array.isArray(q.answer) ? q.answer : typeof q.answer === 'number' ? [q.answer] : []) : [];
-  const label = (i: number) => (subject.key === 'english' ? 'abcd'[i] ?? String(i + 1) : String(i + 1));
+  const answers = choiceAnswers(q);
+  const label = (i: number) => (itemSubject.key === 'english' ? 'abcd'[i] ?? String(i + 1) : String(i + 1));
   const passage = q?.passageId ? data.passageById.get(q.passageId) : undefined;
-  const asked = item ? !!data.noteRows.get(`${topic.id}:${item.no}`)?.askTeacher : false;
-  const canCheck = q && (q.type === 'open' || noKey ? self !== null : isChoice ? picked.length > 0 : typed.trim() !== '');
+  const asked = item && topic ? !!data.noteRows.get(`${topic.id}:${item.no}`)?.askTeacher : false;
+  const canCheck = q && (quickType ? quick !== null : q.type === 'open' || noKey ? self !== null : isChoice ? picked.length > 0 : typed.trim() !== '');
+  // Short choices (numbers, words) fit two per row; long ones stay a list.
+  const compact = isChoice && (q?.choices ?? []).every((c) => !choiceImage(c) && choiceText(c).length <= 16);
 
   useEffect(() => setSoundEnabled(data.settings?.sound !== false), [data.settings?.sound]);
 
@@ -229,7 +286,7 @@ function QuestionLesson({ step, subject, data }: { step: PathStep; subject: Subj
   }
 
   async function next() {
-    if (!q || !item) return;
+    if (!q || !item || !topic) return;
     const ok = self ?? correct;
     let gained = 0;
     if (item.retry === 0) {
@@ -237,14 +294,14 @@ function QuestionLesson({ step, subject, data }: { step: PathStep; subject: Subj
       const seenBefore = !!states?.has(item.no);
       await saveMarks(db, [{ topicId: topic.id!, problemNo: item.no, result: ok ? 'correct' : 'wrong', reason: ok ? undefined : reason }], todayISO(), seenBefore);
       if (ok) {
-        gained = seenBefore ? XP.redo : XP.first;
+        gained = quickType ? (seenBefore ? XP.quickRedo : XP.quick) : seenBefore ? XP.redo : XP.first;
         setCorrectFirst((n) => n + 1);
       }
     } else if (ok) {
       gained = 2; // fixing a miss in the same lesson: a little XP, not saved again
     }
     let nextQueue = queue;
-    if (!ok && !isTest && item.retry < 2) nextQueue = [...queue, { no: item.no, retry: item.retry + 1 }];
+    if (!ok && !isTest && item.retry < 2) nextQueue = [...queue, { topicId: item.topicId, no: item.no, retry: item.retry + 1 }];
     if (gained) {
       await addXp(db, todayISO(), gained);
       setXpSum((x) => x + gained);
@@ -253,6 +310,8 @@ function QuestionLesson({ step, subject, data }: { step: PathStep; subject: Subj
     setPicked([]);
     setTyped('');
     setSelf(null);
+    setQuick(null);
+    setFlipped(false);
     setChecked(false);
     setReason(undefined);
     if (idx + 1 < nextQueue.length) {
@@ -261,18 +320,19 @@ function QuestionLesson({ step, subject, data }: { step: PathStep; subject: Subj
       return;
     }
     // Finished
+    if (review) return navigate(-1);
     const total = firstRound.current;
     const right = correctFirst + (item.retry === 0 && ok ? 1 : 0);
     const stars = starsFor(right, total);
-    const bonus = XP.step + (right === total ? XP.perfect : 0);
-    await addXp(db, todayISO(), bonus);
+    const bonus = review ? 0 : XP.step + (right === total ? XP.perfect : 0);
+    if (bonus) await addXp(db, todayISO(), bonus);
     const xp = xpSum + gained + bonus;
-    await saveLessonResult(db, { key: step.key, stars, correct: right, total, xp, completedAt: Date.now() });
+    if (!review) await saveLessonResult(db, { key: step.key, stars, correct: right, total, xp, completedAt: Date.now() });
     setDone({ correct: right, total, xp, seconds: Math.round((Date.now() - startedAt) / 1000), bestCombo, levelBefore: game.level.level, levelAfter: levelOf(game.xp + xp).level });
   }
 
   function again() {
-    const fresh = (isTest ? pickTestQuestions(step.nos!, data.statesByTopic.get(step.topicId!)) : step.nos!).filter((n) => questions.has(n)).map((no) => ({ no, retry: 0 }));
+    const fresh = build();
     firstRound.current = fresh.length;
     setQueue(fresh);
     setIdx(0);
@@ -286,30 +346,59 @@ function QuestionLesson({ step, subject, data }: { step: PathStep; subject: Subj
   }
 
   if (done) return <Finish done={done} subject={subject} onAgain={again} />;
-  if (!q) return <Navigate to="/" replace />;
+  if (!q || !topic) return <Navigate to="/" replace />;
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-2xl flex-col" key={run}>
       <TopBar value={idx / queue.length} onClose={leave} combo={combo} />
       <main className="flex-1 space-y-3 px-4 pb-72">
-        <p className="text-sm font-semibold" style={{ color: subject.color }}>
-          {item.retry ? 'ลองอีกครั้ง' : isTest ? 'ด่านท้ายบท' : step.title} · {topic.name} · ข้อ {q.no}
+        <p className="flex flex-wrap items-baseline gap-x-2 text-sm font-semibold" style={{ color: subject.color }}>
+          <span>{item.retry ? 'ลองอีกครั้ง' : review ? 'ทำใหม่' : isTest ? 'ด่านท้ายบท' : step.title}{mode === 'daily' ? ` · ${itemSubject.name}` : ''}</span>
+          <span className="font-normal text-muted-fg">{recall ? 'พิมพ์คำตอบจากความจำ' : quickType ? QUICK_HINT[q.type] : `${topic.name} · ข้อ ${q.no}`}</span>
         </p>
-        <article key={`${idx}-${shake}`} className={`card space-y-3 ${shake && checked && !correct ? 'animate-shake' : ''}`} aria-labelledby="lesson-q">
-          {passage && (
-            <details open className="rounded-2xl bg-muted/60 p-3">
-              <summary className="min-h-11 font-semibold">ข้อมูลประกอบ / บทอ่าน</summary>
-              {passage.audio && <div className="mt-2"><AudioClip id={passage.audio} label="เสียงประกอบบทอ่าน" /></div>}
-              {passage.text && <RichText as="p" className="mt-2 text-sm" text={passage.text} format={passage.format} />}
-              {passage.image && <div className="mt-2"><FigureImage id={passage.image} alt="รูปประกอบบทอ่าน" /></div>}
-            </details>
-          )}
+        {quickType ? (
+          <div key={`${idx}-${run}`} className={shake && checked && !(self ?? correct) && q.type !== 'match' ? 'animate-shake' : ''}>
+            {q.type === 'flash' && recall ? (
+              <div className="space-y-4">
+                <Flash q={q} seed="" checked={checked} onResult={() => {}} flipped={flipped} />
+                <div>
+                  <label className="label" htmlFor="recall-input">พิมพ์คำตอบ</label>
+                  <input id="recall-input" className="input text-lg" value={typed} disabled={flipped} autoFocus onChange={(e) => setTyped(e.target.value)} />
+                </div>
+              </div>
+            ) : q.type === 'flash' ? (
+              <Flash q={q} seed="" checked={checked} onResult={() => {}} flipped={flipped} onFlip={() => setFlipped(true)} />
+            ) : (
+              <QuickExercise
+                q={q}
+                seed={`${q.key}:${idx}:${run}`}
+                checked={checked}
+                recall={recall}
+                onResult={(ok, final) => {
+                  setQuick(ok);
+                  if (final && ok !== null) check(ok);
+                }}
+              />
+            )}
+          </div>
+        ) : (
+        <article key={`${idx}-${shake}`} className={`card space-y-4 ${shake && checked && !correct ? 'animate-shake' : ''}`} aria-labelledby="lesson-q">
           {q.audio && <AudioClip id={q.audio} label={`เสียงข้อ ${q.no}`} />}
           <RichText as="p" id="lesson-q" className="text-xl leading-relaxed font-semibold" text={q.text} format={q.format} />
+          {passage && (
+            <details className="rounded-2xl bg-muted/60 px-3">
+              <summary className="flex min-h-11 cursor-pointer items-center gap-2 font-semibold text-primary"><BookOpen size={ICON.sm} aria-hidden /> อ่านบทอ่าน / ข้อมูลประกอบ</summary>
+              <div className="pb-3">
+                {passage.audio && <div className="mt-2"><AudioClip id={passage.audio} label="เสียงประกอบบทอ่าน" /></div>}
+                {passage.text && <RichText as="p" className="mt-2 leading-relaxed" text={passage.text} format={passage.format} />}
+                {passage.image && <div className="mt-2"><FigureImage id={passage.image} alt="รูปประกอบบทอ่าน" /></div>}
+              </div>
+            </details>
+          )}
           {q.image && <FigureImage id={q.image} alt={`รูปประกอบข้อ ${q.no}`} />}
           {q.type === 'multi' && <p className="text-sm font-semibold text-primary">เลือกได้มากกว่า 1 ข้อ</p>}
           {isChoice && (
-            <div className="space-y-2.5" role="group" aria-label="ตัวเลือก">
+            <div className={compact ? 'grid grid-cols-2 gap-3' : 'space-y-2.5'} role="group" aria-label="ตัวเลือก">
               {(q.choices ?? []).map((c, i) => {
                 const n = i + 1;
                 const sel = picked.includes(n);
@@ -323,14 +412,18 @@ function QuestionLesson({ step, subject, data }: { step: PathStep; subject: Subj
                     aria-pressed={sel}
                     aria-label={`ตัวเลือก ${label(i)}: ${choiceText(c) || 'รูปภาพ'}${isAns ? ' (คำตอบที่ถูก)' : bad ? ' (ที่เลือก ผิด)' : ''}`}
                     onClick={() => { sounds.tap(); setPicked((cur) => (q.type === 'multi' ? (cur.includes(n) ? cur.filter((x) => x !== n) : [...cur, n].sort()) : [n])); }}
-                    className={`flex min-h-16 w-full items-center gap-3 rounded-2xl border-2 p-3 text-left text-lg transition-[transform,background-color,border-color] duration-100 active:translate-y-0.5 disabled:cursor-default ${
+                    className={`flex w-full items-center gap-3 rounded-2xl border-2 text-left transition-[transform,background-color,border-color] duration-100 active:translate-y-0.5 disabled:cursor-default ${compact ? 'min-h-16 justify-center px-3 py-2 text-center text-xl font-semibold' : 'min-h-14 p-3 text-base'} ${
                       isAns ? 'border-success bg-success-bg text-success' : bad ? 'border-danger bg-danger-bg text-danger' : sel ? 'border-primary bg-primary/10 shadow-[0_4px_0_0_var(--color-primary)]' : 'border-border bg-card shadow-[0_4px_0_0_var(--color-border)]'
                     }`}
                   >
-                    <span className={`grid h-9 w-9 shrink-0 place-items-center ${q.type === 'multi' ? 'rounded-lg' : 'rounded-full'} font-bold ${sel || isAns ? 'bg-fg text-white' : 'bg-muted'}`} aria-hidden>
-                      {isAns ? <Check size={ICON.sm} strokeWidth={3} /> : bad ? <X size={ICON.sm} strokeWidth={3} /> : label(i)}
-                    </span>
-                    <span className="min-w-0 flex-1 space-y-2">
+                    {compact ? (
+                      (isAns || bad) && <span className="sr-only">{isAns ? 'ถูก' : 'ผิด'}</span>
+                    ) : (
+                      <span className={`grid h-8 w-8 shrink-0 place-items-center ${q.type === 'multi' ? 'rounded-lg' : 'rounded-full'} text-sm font-bold ${sel || isAns ? 'bg-fg text-white' : 'bg-muted'}`} aria-hidden>
+                        {isAns ? <Check size={ICON.sm} strokeWidth={3} /> : bad ? <X size={ICON.sm} strokeWidth={3} /> : label(i)}
+                      </span>
+                    )}
+                    <span className={compact ? '' : 'min-w-0 flex-1 space-y-2'}>
                       {choiceText(c) && <RichText text={choiceText(c)} format={q.format} />}
                       {img && <FigureImage id={img} alt={`ตัวเลือก ${label(i)}`} inline />}
                     </span>
@@ -346,13 +439,28 @@ function QuestionLesson({ step, subject, data }: { step: PathStep; subject: Subj
             </div>
           )}
         </article>
+        )}
       </main>
 
       {/* Bottom bar: check, then feedback */}
       <div className={`fixed inset-x-0 bottom-0 z-20 border-t-2 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] ${!checked ? 'border-border bg-card' : (self ?? correct) ? 'animate-slide-up border-success/30 bg-success-bg' : 'animate-slide-up border-danger/30 bg-danger-bg'}`}>
         <div className="mx-auto max-w-2xl space-y-3">
           {!checked ? (
-            q.type === 'open' || noKey ? (
+            q.type === 'flash' && recall ? (
+              flipped ? <FlashGrade onGrade={(ok) => check(ok)} yes="ตอบถูก" no="ยังไม่ถูก" /> : (
+                <button className="btn-cta w-full py-3 text-lg" disabled={!typed.trim()} onClick={() => {
+                  setFlipped(true);
+                  // Same words: right at once. Otherwise compare with the card and say honestly.
+                  if (norm(typed) === norm(q.back ?? '')) check(true);
+                }}>ตรวจคำตอบ</button>
+              )
+            ) : q.type === 'flash' ? (
+              flipped ? <FlashGrade onGrade={(ok) => check(ok)} /> : <button className="btn-cta w-full py-3 text-lg" onClick={() => { sounds.tap(); setFlipped(true); }}>พลิกดูคำตอบ</button>
+            ) : q.type === 'tf' || q.type === 'match' ? (
+              <p className="py-2 text-center text-sm text-muted-fg">{QUICK_HINT[q.type]}</p>
+            ) : q.type === 'fill' || q.type === 'order' ? (
+              <button className="btn-cta w-full py-3 text-lg" disabled={!canCheck} onClick={() => check(quick ?? false)}>ตรวจคำตอบ</button>
+            ) : q.type === 'open' || noKey ? (
               <div className="flex gap-2">
                 <button className="btn-ghost flex-1" onClick={() => check(true)}>ดูเฉลย · ฉันตอบถูก</button>
                 <button className="btn-ghost flex-1" onClick={() => check(false)}>ดูเฉลย · ฉันตอบผิด</button>
@@ -364,15 +472,15 @@ function QuestionLesson({ step, subject, data }: { step: PathStep; subject: Subj
             <>
               <p className={`flex items-center gap-2 font-display text-2xl font-bold ${(self ?? correct) ? 'text-success' : 'text-danger'}`} role="status">
                 {(self ?? correct) ? <Check size={28} strokeWidth={3} aria-hidden /> : <X size={28} strokeWidth={3} aria-hidden />}
-                {(self ?? correct) ? ['ยอดเยี่ยม!', 'ถูกต้อง!', 'เก่งมาก!'][idx % 3] : isChoice && !noKey ? `คำตอบคือข้อ ${answers.map((a) => label(a - 1)).join(', ')}` : q.type === 'short' && !noKey ? `คำตอบคือ ${q.answer}` : 'ไว้ทวนอีกครั้ง'}
+                <RichText format={q.format} text={(self ?? correct) ? ['ยอดเยี่ยม!', 'ถูกต้อง!', 'เก่งมาก!'][idx % 3] : q.type === 'flash' ? (recall ? quickAnswerText(q) : 'ไม่เป็นไร เดี๋ยวทวนอีกรอบ') : q.type === 'match' ? 'จับคู่ครบแล้ว แต่มีผิดบ้าง' : quickType ? quickAnswerText(q) : isChoice && !noKey ? `คำตอบคือข้อ ${answers.map((a) => label(a - 1)).join(', ')}` : q.type === 'short' && !noKey ? `คำตอบคือ ${q.answer}` : 'ไว้ทวนอีกครั้ง'} />
               </p>
               {q.solution && (
-                <details open={!(self ?? correct)} className="max-h-48 overflow-y-auto rounded-2xl bg-card/80 p-3">
-                  <summary className="flex min-h-11 items-center gap-2 font-semibold"><Lightbulb size={ICON.sm} aria-hidden /> เฉลย</summary>
+                <details className="max-h-48 overflow-y-auto rounded-2xl bg-card/80 px-3">
+                  <summary className="flex min-h-11 cursor-pointer items-center gap-2 font-semibold"><Lightbulb size={ICON.sm} aria-hidden /> ดูเฉลย</summary>
                   <RichText as="p" className="mt-1 text-sm leading-relaxed" text={q.solution} format={q.format} />
                 </details>
               )}
-              {!(self ?? correct) && item.retry === 0 && (
+              {!(self ?? correct) && item.retry === 0 && !quickType && (
                 <div className="flex flex-wrap gap-2" role="group" aria-label="ผิดเพราะอะไร">
                   {(Object.keys(MISTAKE_LABELS) as MistakeReason[]).filter((r) => r !== 'time').map((r) => (
                     <button key={r} className="chip" aria-pressed={reason === r} onClick={() => setReason(r)}>{MISTAKE_LABELS[r]}</button>

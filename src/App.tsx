@@ -1,5 +1,5 @@
 import PathHome from './pages/PathHome';
-import Lesson from './pages/Lesson';
+import Lesson, { DailyReview, Redo } from './pages/Lesson';
 import BadgeWatcher from './components/BadgeWatcher';
 import { useGame } from './hooks/useGame';
 import { setSoundEnabled } from './native/sound';
@@ -67,6 +67,8 @@ export default function App() {
       <Routes>
         {/* Lessons are full screen, without the menu bar */}
         <Route path="/lesson/:chapterKey/:stepId" element={<Lesson data={data} />} />
+        <Route path="/redo/:topicId/:no" element={<Redo data={data} />} />
+        <Route path="/daily-review" element={<DailyReview data={data} />} />
         <Route path="*" element={<MainScreens data={data} />} />
       </Routes>
     </>

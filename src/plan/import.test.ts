@@ -117,7 +117,7 @@ describe('bank import', () => {
     expect((await db.subjects.get(extra.subjectId))?.key).toBe('science');
     // re-import replaces, doesn't duplicate
     await applyBank(db, readBank(fixtureBank()));
-    expect(await db.questions.count()).toBe(16);
+    expect(await db.questions.filter((q) => !q.setKey.endsWith('-auto')).count()).toBe(16);
     expect(await db.topics.where('key').equals('extra-sci-1').count()).toBe(1);
   });
 
@@ -179,7 +179,7 @@ describe('backup v4', () => {
     expect(backup.version).toBe(4);
     const db2 = new ExamDB('bk2');
     await importBackup(db2, backup, figures);
-    expect(await db2.questions.count()).toBe(16);
+    expect(await db2.questions.filter((q) => !q.setKey.endsWith('-auto')).count()).toBe(16);
     expect(await db2.figures.count()).toBe(2);
     expect(new Uint8Array((await db2.figures.get('figures/m5.png'))!.data)).toEqual(PNG);
     expect((await db2.plan.get('main'))?.plan.tasks.length).toBe(plan.tasks.length);

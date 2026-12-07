@@ -66,7 +66,10 @@ describe('question bank 1.2', () => {
     }
     const units = buildPath({ topics, questionsByTopic: byTopic, statesByTopic: new Map(), lessons: await db.lessons.toArray(), results: new Map() });
     const ch4 = units.find((u) => u.chapterKey === 'prep-math-04')!;
-    expect(ch4.steps.map((s) => s.kind)).toEqual(['learn', 'basic', 'basic', 'practice', 'practice', 'practice', 'test']);
+    // auto-made cards and true/false (from ข้อ 10–15, the only texts long enough) come before the basic set
+    expect(ch4.steps.map((s) => s.kind)).toEqual(['learn', 'basic', 'basic', 'basic', 'basic', 'practice', 'practice', 'practice', 'test']);
+    expect(ch4.steps.slice(1, 5).map((s) => s.title)).toEqual(['บัตรคำ', 'ถูกหรือผิด', 'พื้นฐาน 1', 'พื้นฐาน 2']);
+    expect(ch4.steps[3].id).toBe('basic-prep-math-04-basic-0');
     // the basic set is not a chapter of its own on the path
     expect(units.some((u) => u.chapterKey === 'prep-math-04-basic')).toBe(false);
     // chapters without questions in the app are a single "from the book" step

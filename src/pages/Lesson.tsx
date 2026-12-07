@@ -12,7 +12,7 @@ import { pickTestQuestions, starsFor, type PathStep } from '../logic/path';
 import { MISTAKE_LABELS } from '../logic/stats';
 import { choiceImage, choiceText } from '../plan/bankSchema';
 import type { LessonCards, MistakeReason, Question, Subject } from '../types';
-import { isCorrect } from '../components/Quiz';
+import { choiceAnswers, isCorrect } from '../components/Quiz';
 import RichText from '../components/RichText';
 import FigureImage from '../components/FigureImage';
 import AudioClip from '../components/AudioClip';
@@ -202,7 +202,7 @@ function QuestionLesson({ step, subject, data }: { step: PathStep; subject: Subj
   const correct = q ? isCorrect(q, picked, typed, self) : false;
   const noKey = q ? q.answer === null || q.answer === '' : false;
   const isChoice = q?.type === 'choice' || q?.type === 'multi';
-  const answers = q ? (Array.isArray(q.answer) ? q.answer : typeof q.answer === 'number' ? [q.answer] : []) : [];
+  const answers = choiceAnswers(q);
   const label = (i: number) => (subject.key === 'english' ? 'abcd'[i] ?? String(i + 1) : String(i + 1));
   const passage = q?.passageId ? data.passageById.get(q.passageId) : undefined;
   const asked = item ? !!data.noteRows.get(`${topic.id}:${item.no}`)?.askTeacher : false;

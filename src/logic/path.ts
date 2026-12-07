@@ -19,7 +19,18 @@ export interface PathStep {
   stars: number; // 0 until done
   locked: boolean;
   current: boolean;
+  /** Basic steps: the exercise style of all its questions ('mixed' for book-style ones). */
+  style?: StepStyle;
 }
+
+export type StepStyle = 'flash' | 'match' | 'tf' | 'fill' | 'order' | 'mixed';
+/** Easy first: cards, then pairs and true/false, then fill/arrange, then ordinary questions. */
+const STYLE_ORDER: StepStyle[] = ['flash', 'match', 'tf', 'fill', 'order', 'mixed'];
+export const STYLE_TITLE: Record<StepStyle, string> = { flash: 'บัตรคำ', match: 'จับคู่', tf: 'ถูกหรือผิด', fill: 'เติมคำ', order: 'เรียงลำดับ', mixed: 'พื้นฐาน' };
+/** Questions per step: matching items hold several pairs each, so fewer of them. */
+const STYLE_SIZE: Record<StepStyle, number> = { flash: 8, match: 3, tf: 6, fill: 5, order: 4, mixed: 5 };
+const styleOf = (q: Question | undefined): StepStyle =>
+  q && (q.type === 'flash' || q.type === 'match' || q.type === 'tf' || q.type === 'fill' || q.type === 'order') ? q.type : 'mixed';
 
 export interface PathUnit {
   chapterKey: string;
@@ -63,14 +74,14 @@ export function buildPath({ topics, questionsByTopic, statesByTopic, lessons, re
     const key = topic.key ?? `topic-${topic.id}`;
     const steps: Omit<PathStep, 'locked' | 'current'>[] = [];
     const answeredIn = (t: Topic, nos: number[]) => nos.filter((n) => statesByTopic.get(t.id!)?.has(n)).length;
-    const questionStep = (kind: StepKind, id: string, title: string, t: Topic, nos: number[]) => {
+    const questionStep = (kind: StepKind, id: string, title: string, t: Topic, nos: number[], style?: StepStyle) => {
       const stepKey = `${key}:${id}`;
       const answered = answeredIn(t, nos);
       const res = results.get(stepKey);
       const done = !!res || answered === nos.length;
       const states = statesByTopic.get(t.id!);
       const correct = nos.filter((n) => states?.get(n)?.firstResult === 'correct').length;
-      steps.push({ id, key: stepKey, kind, title, chapterKey: key, topicId: t.id!, nos, size: nos.length, answered, done, stars: done ? res?.stars ?? starsFor(correct, nos.length) : 0 });
+      steps.push({ id, key: stepKey, kind, title, chapterKey: key, topicId: t.id!, nos, size: nos.length, answered, done, stars: done ? res?.stars ?? starsFor(correct, nos.length) : 0, ...(style ? { style } : {}) });
     };
 
     for (const l of lessons.filter((x) => x.chapter === key)) {
@@ -78,9 +89,28 @@ export function buildPath({ topics, questionsByTopic, statesByTopic, lessons, re
       const res = results.get(stepKey);
       steps.push({ id: `learn-${l.id}`, key: stepKey, kind: 'learn', title: l.title, chapterKey: key, lessonId: l.id, size: l.cards.length, answered: res ? l.cards.length : 0, done: !!res, stars: res ? 3 : 0 });
     }
+    // Basic sets, grouped by exercise style and ordered easy-first across all of them.
+    const basic: { style: StepStyle; t: Topic; nos: number[] }[] = [];
     for (const t of linked(key, 'basic')) {
-      const nos = [...(questionsByTopic.get(t.id!)?.keys() ?? [])].sort((a, b) => a - b);
-      chunk(nos, LESSON_SIZE).forEach((part, i, all) => questionStep('basic', `basic-${t.key}-${i}`, `พื้นฐาน${all.length > 1 ? ` ${i + 1}` : ''}`, t, part));
+      const qs = questionsByTopic.get(t.id!);
+      const nos = [...(qs?.keys() ?? [])].sort((a, b) => a - b);
+      for (const style of STYLE_ORDER) {
+        const mine = nos.filter((n) => styleOf(qs?.get(n)) === style);
+        if (mine.length) basic.push({ style, t, nos: mine });
+      }
+    }
+    basic.sort((a, b) => STYLE_ORDER.indexOf(a.style) - STYLE_ORDER.indexOf(b.style));
+    const styleCount = new Map<StepStyle, number>();
+    const styleTotal = new Map<StepStyle, number>();
+    for (const b of basic) styleTotal.set(b.style, (styleTotal.get(b.style) ?? 0) + Math.ceil(b.nos.length / STYLE_SIZE[b.style]));
+    for (const { style, t, nos } of basic) {
+      chunk(nos, STYLE_SIZE[style]).forEach((part, i) => {
+        const n = (styleCount.get(style) ?? 0) + 1;
+        styleCount.set(style, n);
+        // 'mixed' keeps the 1.2 step ids so earlier results still count.
+        const id = style === 'mixed' ? `basic-${t.key}-${i}` : `basic-${t.key}-${style}-${i}`;
+        questionStep('basic', id, `${STYLE_TITLE[style]}${styleTotal.get(style)! > 1 ? ` ${n}` : ''}`, t, part, style);
+      });
     }
     const own = [...(questionsByTopic.get(topic.id!)?.keys() ?? [])].sort((a, b) => a - b);
     if (own.length) {

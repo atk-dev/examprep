@@ -89,7 +89,7 @@ export default function Parent({ data }: { data: AppData }) {
   const weak = weakTopics(data.progress, 5, 3);
   const onTrack = gap >= 0;
   const text = reportText({
-    settings: s, today, week, progress: data.progress, states: data.states, done: data.done, total: data.total, attempts: data.attempts,
+    settings: s, today, week, progress: data.progress, states: data.states, done: data.done, total: data.total, attempts: data.attempts, xpDays: data.xpDays,
     planStatus: tg ? (tg.gap >= 0 ? '✅ ทำตามแผนครบ' : `⚠️ ค้าง ${tg.missed} งาน`) : undefined,
     extra: planExtra,
   });

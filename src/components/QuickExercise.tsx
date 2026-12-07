@@ -35,14 +35,14 @@ export function seededShuffle<T>(list: T[], seed: string): T[] {
   return out;
 }
 
-const norm = (s: string) => s.replace(/\s+/g, '').toLowerCase();
+export const norm = (s: string) => s.replace(/\s+/g, '').toLowerCase();
 
 /** What to show under "not quite": the right answer in the exercise's own terms. */
 export function quickAnswerText(q: Question): string {
   if (q.type === 'tf') return `คำตอบคือ “${q.answer ? 'ถูก' : 'ผิด'}”`;
   if (q.type === 'fill' && Array.isArray(q.answer)) return `คำตอบคือ ${q.answer.join(', ')}`;
   if (q.type === 'order' && q.items) return `ลำดับที่ถูก: ${q.items.join(' → ')}`;
-  if (q.type === 'flash') return q.back ?? '';
+  if (q.type === 'flash') return `คำตอบคือ “${q.back ?? ''}”`;
   return 'ไว้ทวนอีกครั้ง';
 }
 
@@ -61,6 +61,8 @@ interface Props {
   checked: boolean;
   /** tf/match: final result. fill/order: null until every slot is filled, then the would-be result. */
   onResult: (ok: boolean | null, final: boolean) => void;
+  /** fill: type the words instead of picking them from the bank. */
+  recall?: boolean;
 }
 
 export default function QuickExercise(props: Props) {
@@ -78,15 +80,15 @@ export function Flash({ q, checked, onFlip, flipped }: Props & { flipped?: boole
     <button
       type="button"
       onClick={() => { if (!flipped) { sounds.tap(); onFlip?.(); } }}
-      aria-label={flipped ? `ด้านหลัง: ${q.back}` : 'แตะเพื่อพลิกดูคำตอบ'}
+      aria-label={flipped ? `ด้านหลัง: ${q.back}` : onFlip ? 'แตะเพื่อพลิกดูคำตอบ' : `บัตรคำ: ${q.text}`}
       aria-live="polite"
       className="block w-full [perspective:1200px]"
       disabled={checked}
     >
-      <span className={`relative grid min-h-60 w-full transition-transform duration-500 [transform-style:preserve-3d] motion-reduce:transition-none ${flipped ? '[transform:rotateY(180deg)]' : ''}`}>
+      <span className={`relative grid ${onFlip ? 'min-h-60' : 'min-h-40'} w-full transition-transform duration-500 [transform-style:preserve-3d] motion-reduce:transition-none ${flipped ? '[transform:rotateY(180deg)]' : ''}`}>
         <span className="col-start-1 row-start-1 flex flex-col items-center justify-center gap-3 rounded-3xl border-2 border-border bg-card p-6 text-center shadow-[0_6px_0_0_var(--color-border)] [backface-visibility:hidden]">
           <RichText as="span" className="text-2xl leading-relaxed font-bold" text={q.text} format={q.format} />
-          <span className="inline-flex items-center gap-1 text-sm font-semibold text-primary"><RotateCw size={ICON.sm} aria-hidden /> แตะเพื่อพลิก</span>
+          {onFlip && <span className="inline-flex items-center gap-1 text-sm font-semibold text-primary"><RotateCw size={ICON.sm} aria-hidden /> แตะเพื่อพลิก</span>}
         </span>
         <span className="col-start-1 row-start-1 flex flex-col items-center justify-center gap-2 rounded-3xl border-2 border-primary bg-primary/10 p-6 text-center shadow-[0_6px_0_0_var(--color-primary)] [backface-visibility:hidden] [transform:rotateY(180deg)]">
           <span className="text-sm font-semibold text-muted-fg">คำตอบ</span>
@@ -200,7 +202,45 @@ function useTiles(words: string[], seed: string) {
   return { pool, placed, setPlaced };
 }
 
-function Fill({ q, seed, checked, onResult }: Props) {
+function Fill(props: Props) {
+  return props.recall ? <FillTyped {...props} /> : <FillBank {...props} />;
+}
+
+/** Recall round: type each missing word (no word bank). */
+function FillTyped({ q, checked, onResult }: Props) {
+  const answer = Array.isArray(q.answer) ? (q.answer as string[]) : [];
+  const parts = q.text.split('___');
+  const [typed, setTyped] = useState<string[]>(() => answer.map(() => ''));
+  const update = (i: number, v: string) => {
+    const next = typed.map((t, k) => (k === i ? v : t));
+    setTyped(next);
+    onResult(next.every((t) => t.trim()) ? next.every((t, k) => norm(t) === norm(answer[k])) : null, false);
+  };
+  return (
+    <p className="rounded-3xl border-2 border-border bg-card p-5 text-xl leading-[2.6]">
+      {parts.map((t, i) => (
+        <span key={i}>
+          <RichText text={t} format={q.format} />
+          {i < parts.length - 1 && (
+            <input
+              aria-label={`ช่องที่ ${i + 1}`}
+              value={typed[i]}
+              disabled={checked}
+              autoFocus={i === 0}
+              onChange={(e) => update(i, e.target.value)}
+              size={Math.max(4, answer[i]?.length ?? 4)}
+              className={`mx-1 inline-block min-h-11 rounded-xl border-b-4 bg-muted px-2 text-center align-middle font-bold outline-none focus:border-primary ${
+                checked ? (norm(typed[i]) === norm(answer[i]) ? 'border-success text-success' : 'border-danger text-danger') : 'border-border'
+              }`}
+            />
+          )}
+        </span>
+      ))}
+    </p>
+  );
+}
+
+function FillBank({ q, seed, checked, onResult }: Props) {
   const answer = Array.isArray(q.answer) ? (q.answer as string[]) : [];
   const parts = q.text.split('___');
   const { pool, placed, setPlaced } = useTiles([...answer, ...(q.bank ?? [])], seed);
@@ -279,11 +319,11 @@ function WordPool({ pool, placed, disabled, onPick }: { pool: { w: string }[]; p
   );
 }
 
-export function FlashGrade({ onGrade }: { onGrade: (ok: boolean) => void }) {
+export function FlashGrade({ onGrade, yes = 'จำได้', no = 'ยังไม่แม่น' }: { onGrade: (ok: boolean) => void; yes?: string; no?: string }) {
   return (
     <div className="grid grid-cols-2 gap-2">
-      <button className="btn-ghost py-3 text-lg" onClick={() => onGrade(false)}><ThumbsDown size={ICON.md} aria-hidden /> ยังไม่แม่น</button>
-      <button className="btn-cta py-3 text-lg" onClick={() => onGrade(true)}><ThumbsUp size={ICON.md} aria-hidden /> จำได้</button>
+      <button className="btn-ghost py-3 text-lg" onClick={() => onGrade(false)}><ThumbsDown size={ICON.md} aria-hidden /> {no}</button>
+      <button className="btn-cta py-3 text-lg" onClick={() => onGrade(true)}><ThumbsUp size={ICON.md} aria-hidden /> {yes}</button>
     </div>
   );
 }

@@ -71,3 +71,24 @@ export function dueReviews(states: ProblemState[], today: ISODate): ProblemState
     .filter((s) => isDue(s, today))
     .sort((a, b) => (a.nextReview! < b.nextReview! ? -1 : a.nextReview! > b.nextReview! ? 1 : a.problemNo - b.problemNo));
 }
+
+/** Correct-first-time questions come back for a quick check after 7, then 21 days, then retire. */
+export const CHECK_INTERVALS = [7, 21];
+
+/** A once-right question due for a check-in today (only ones playable in the app). */
+export const isCheckDue = (s: ProblemState, today: ISODate) =>
+  s.status === 'done' && s.attempts <= CHECK_INTERVALS.length && diffDays(addDaysISO(s.lastDate, CHECK_INTERVALS[s.attempts - 1]), today) <= 0;
+
+export const DAILY_REVIEW_SIZE = 10;
+
+/**
+ * Today's review lesson: misses that are due first (oldest first), then check-ins of questions answered
+ * right before (longest ago first). Only questions the app can show; book-only ones stay on the ทบทวน page.
+ */
+export function dailyReviewPicks(states: ProblemState[], playable: (s: ProblemState) => boolean, today: ISODate, size = DAILY_REVIEW_SIZE): ProblemState[] {
+  const misses = dueReviews(states, today).filter(playable);
+  const checks = states
+    .filter((s) => isCheckDue(s, today) && playable(s))
+    .sort((a, b) => a.lastDate.localeCompare(b.lastDate) || a.topicId - b.topicId || a.problemNo - b.problemNo);
+  return [...misses, ...checks].slice(0, size);
+}

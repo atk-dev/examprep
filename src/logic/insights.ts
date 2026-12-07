@@ -1,4 +1,4 @@
-import type { Attempt, DailyLog, ISODate, MistakeReason, ProblemState, Settings } from '../types';
+import type { Attempt, DailyLog, ISODate, MistakeReason, ProblemState, Settings, XpDay } from '../types';
 import { addDaysISO, diffDays, formatThai } from './dates';
 import { aheadBehind, currentPhase, daysUntilExam, plannedDoneBy } from './plan';
 import { MISTAKE_LABELS, mistakeBreakdown, streak, type SubjectProgress, type TopicProgress } from './stats';
@@ -108,6 +108,7 @@ export function reportText(args: {
   done: number;
   total: number;
   attempts: Attempt[];
+  xpDays?: XpDay[];
   /** Plan mode: replaces the ahead/behind wording (tasks instead of problems). */
   planStatus?: string;
   /** Plan mode: extra lines (tasks this week, latest mock score). */
@@ -126,7 +127,7 @@ export function reportText(args: {
     '',
     `✏️ โจทย์ใหม่ ${week.newDone} ข้อ · ทวน ${week.reviewed} ข้อ`,
     `🎯 ถูกครั้งแรก ${pctText(week.accuracy)}`,
-    `📅 เรียน ${week.activeDays}/7 วัน · ${week.minutes} นาที · ต่อเนื่อง ${streak(attempts, today)} วัน`,
+    `📅 เรียน ${week.activeDays}/7 วัน · ${week.minutes} นาที · ต่อเนื่อง ${streak(attempts, today, args.xpDays)} วัน`,
     `📈 รวม ${done}/${total} ข้อ (${pctText(total ? done / total : 0)}) ${args.planStatus ?? (gap >= 0 ? `✅ นำแผน ${gap} ข้อ` : `⚠️ ช้ากว่าแผน ${-gap} ข้อ`)}`,
     ...(args.extra ?? []),
     '',

@@ -35,7 +35,7 @@ function AutoToday({ data }: { data: AppData }) {
   const due = dueReviews(data.states, today);
   const reviewedToday = data.attempts.filter((a) => a.date === today && a.isReview).length;
   const gap = planGap(s, today, data.states, data.total);
-  const days = streak(data.attempts, today);
+  const days = streak(data.attempts, today, data.xpDays);
   const minutes = data.dailyLogs.find((l) => l.date === today)?.minutes ?? 0;
 
   const weak = weakTopics(data.progress, 5, 3);

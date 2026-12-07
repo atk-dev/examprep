@@ -6,7 +6,7 @@ import { ProgressBar, pct } from '../components/ui';
 import { addDaysISO, todayISO } from '../logic/dates';
 import { dailyCounts, planGap, planVsActual, weakTopics } from '../logic/insights';
 import { planCurve, taskGap } from '../plan/progress';
-import { MISTAKE_LABELS, mistakeBreakdown, streak } from '../logic/stats';
+import { FREEZE_MAX, MISTAKE_LABELS, mistakeBreakdown, streak } from '../logic/stats';
 import type { AppData } from '../hooks/useAppData';
 import type { MistakeReason } from '../types';
 
@@ -44,6 +44,10 @@ export default function Stats({ data }: { data: AppData }) {
         </div>
         <ProgressBar value={game.level.into / game.level.need} color="#f59e0b" />
         <p className="text-xs text-muted-fg">อีก {game.level.need - game.level.into} XP ถึงระดับ {game.level.level + 1} · วันนี้ {game.todayXp}/{game.goal} XP · มงกุฎ {game.crowns}</p>
+        <p className="text-xs text-muted-fg">
+          ❄️ ตัวกันไฟดับ {game.freezes}/{FREEZE_MAX} {game.freezes < FREEZE_MAX && `· อีก ${game.nextFreezeIn} XP ได้อันใหม่`} — ใช้อัตโนมัติเมื่อพลาดวันเรียน ไฟต่อเนื่องไม่ดับ
+        </p>
+        <p className="text-xs text-muted-fg">เป้าหมายวันนี้: {game.goal} XP และโจทย์จริง {game.realGoal} ข้อ (ทำแล้ว {game.todayReal})</p>
       </section>
 
       <section className="card space-y-3">
@@ -68,7 +72,7 @@ export default function Stats({ data }: { data: AppData }) {
         <Tile label="ทำแล้ว" value={`${data.done}`} sub={`จาก ${data.total} ข้อ`} />
         <Tile label="ถูกครั้งแรก" value={pct(data.done ? firstCorrect / data.done : null)} sub="ไม่นับการทวน" />
         <Tile label="เทียบแผน" value={gap >= 0 ? `+${gap}` : `${gap}`} sub={gap >= 0 ? `${unit} นำแผน` : `${unit} ช้ากว่าแผน`} />
-        <Tile label="ต่อเนื่อง" value={`${streak(data.attempts, today)} วัน`} sub={`เรียนรวม ${Math.round(minutes / 60)} ชม.`} />
+        <Tile label="ต่อเนื่อง" value={`${streak(data.attempts, today, data.xpDays)} วัน`} sub={`เรียนรวม ${Math.round(minutes / 60)} ชม.`} />
       </div>
 
       <section className="card">

@@ -20,6 +20,9 @@ export interface Settings {
   reminderTime?: string;
   /** Android app: show a daily notification at reminderTime. */
   notifyDaily?: boolean;
+  /** Learning path: daily XP goal (default 50) and sound effects (default on). */
+  dailyGoalXp?: number;
+  sound?: boolean;
   /** Last time a backup was exported (ms). */
   lastBackupAt?: number;
   /** 'plan' = an imported study plan drives Today; 'auto' (default) = daily quota. */
@@ -52,6 +55,9 @@ export interface Topic {
   /** Stable set id from an imported plan/bank (e.g. prep-math-04, pretest-math-1). */
   key?: string;
   kind?: 'chapter' | 'pretest' | 'mock' | 'extra';
+  /** Bank 1.2: the chapter this set belongs to on the learning path (basic/practice sets). */
+  chapterKey?: string;
+  level?: 'basic' | 'practice' | 'exam';
   name: string;
   order: number;
   problemCount: number;
@@ -195,4 +201,34 @@ export interface PlanMeta {
   id: 'main';
   importedAt: number;
   plan: import('./plan/planSchema').PlanFile;
+}
+
+/** Summary cards for a chapter (bank 1.2 `lessons`), shown as the "สรุป" step on the path. */
+export interface LessonCards {
+  id: string;
+  chapter: string;
+  subject: string;
+  title: string;
+  cards: { title?: string; text: string; image?: string; format?: 'plain' | 'rich' }[];
+}
+
+/** Best result of one step on the learning path. */
+export interface LessonResult {
+  key: string; // `${chapterKey}:${stepId}`
+  stars: number; // 1–3
+  correct: number;
+  total: number;
+  xp: number;
+  completedAt: number;
+}
+
+/** XP earned per day (daily goal, streak of goal days). */
+export interface XpDay {
+  date: ISODate;
+  xp: number;
+}
+
+export interface BadgeUnlock {
+  id: string;
+  unlockedAt: number;
 }

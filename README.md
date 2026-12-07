@@ -31,6 +31,14 @@ Exam prep tracker for working through a problem book (topic summaries + ~1,600 p
 - **คลังข้อสอบ** (ตั้งค่า → คลังข้อสอบ) imports a zip of questions, choices, answers, solutions and figures ([docs/question-format.md](docs/question-format.md)). Sets with questions are practised inside the app (check answer → book solution → why wrong → ask teacher on Saturday); sets without questions keep the ✓/✗ number grid. Banks stay on the device and are never committed.
 - Backups are now a `.zip` that includes the plan, bank and figures; older `.json` backups still import.
 
+## Learning path (เรียน)
+The home tab is a Duolingo-style path per subject. Each chapter is a unit of steps from easy to hard: **สรุป** → **พื้นฐาน** → **ฝึก** (5 questions per lesson) → **ด่านท้ายบท** (10 mixed questions, needed for the chapter crown). Chapters without questions in the app have one "from the book" step. All chapters are open; inside a chapter each step unlocks after the previous one, and past practice counts.
+
+- **Lessons:** check → instant feedback with sound and the book's solution; a missed question comes back at the end of the lesson until it is right (only the first answer counts for the review schedule and stats). No hearts or lives.
+- **Rewards:** XP (10 per new correct answer, 5 per redo, bonuses for finishing and perfect lessons), levels, daily XP goal (30/50/100), streak, 1–3 stars per lesson, chapter crowns, 12 badges (Progress → สถิติ).
+- **Settings → เกมและเสียง:** sound on/off and the daily goal. Motion follows the phone's reduced-motion setting.
+- Summary cards and basic questions come from the question bank format 1.2 (see [docs/question-format.md](docs/question-format.md), including an extraction prompt for the book's summary pages). The teacher's calendar is still under ความคืบหน้า → ปฏิทิน and "วันนี้".
+
 ## Android app
 The same app also ships as an Android app (Capacitor), built by GitHub Actions on every push to `main`.
 
@@ -66,3 +74,4 @@ Stack: Vite, React, TypeScript, Tailwind CSS, Dexie (IndexedDB), vite-plugin-pwa
 - **M3** ✅ timed mixed sets, phase-specific guidance, calendar reminders, backup reminder
 - **M4** ✅ teacher's plan as JSON, in-app question bank and quiz, plan calendar, score sheets, mock-exam record
 - **M5** ✅ Android app (Capacitor): notifications, share sheet, back button, offline fonts, APK releases
+- **M6** ✅ learning path with XP, streaks, stars, crowns, badges, sound and animation; bank format 1.2 (summary cards, basic sets)

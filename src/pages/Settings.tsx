@@ -1,3 +1,4 @@
+import { DEFAULT_GOAL, GOALS } from '../logic/game';
 import { saveFile } from '../native/files';
 import { APK_URL, isNative } from '../native/platform';
 import { notificationPermission } from '../native/reminders';
@@ -230,6 +231,29 @@ export default function SettingsPage({ data }: { data: AppData }) {
             </div>
           );
         })}
+      </section>
+
+      <section className="card space-y-3">
+        <h2 className="text-lg font-bold">เกมและเสียง</h2>
+        <label className="flex min-h-11 items-center justify-between gap-3">
+          <span>
+            <span className="block font-semibold">เสียงประกอบ</span>
+            <span className="block text-sm text-muted-fg">เสียงตอนตอบถูก/ผิด จบบทเรียน และเลเวลอัป</span>
+          </span>
+          <input type="checkbox" role="switch" className="h-7 w-7 shrink-0 accent-[var(--color-primary)]" aria-label="เสียงประกอบ"
+            checked={data.settings!.sound !== false} onChange={(e) => db.settings.update('main', { sound: e.target.checked })} />
+        </label>
+        <div>
+          <p className="label" id="goal-label">เป้าหมาย XP ต่อวัน</p>
+          <div className="flex gap-2" role="group" aria-labelledby="goal-label">
+            {GOALS.map((g) => (
+              <button key={g} className="chip min-w-16 justify-center" aria-pressed={(data.settings!.dailyGoalXp ?? DEFAULT_GOAL) === g}
+                onClick={() => db.settings.update('main', { dailyGoalXp: g })}>
+                {g === 30 ? 'สบายๆ' : g === 50 ? 'ปกติ' : 'จริงจัง'} {g}
+              </button>
+            ))}
+          </div>
+        </div>
       </section>
 
       {isNative ? (

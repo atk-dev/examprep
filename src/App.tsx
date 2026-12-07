@@ -1,3 +1,8 @@
+import PathHome from './pages/PathHome';
+import Lesson from './pages/Lesson';
+import BadgeWatcher from './components/BadgeWatcher';
+import { useGame } from './hooks/useGame';
+import { setSoundEnabled } from './native/sound';
 import { useEffect, useRef } from 'react';
 import { initShell } from './native/shell';
 import { isNative } from './native/platform';
@@ -57,9 +62,29 @@ export default function App() {
   if (!data.settings?.setupDone) return <Setup data={data} />;
 
   return (
+    <>
+      <GameLayer data={data} />
+      <Routes>
+        {/* Lessons are full screen, without the menu bar */}
+        <Route path="/lesson/:chapterKey/:stepId" element={<Lesson data={data} />} />
+        <Route path="*" element={<MainScreens data={data} />} />
+      </Routes>
+    </>
+  );
+}
+
+function GameLayer({ data }: { data: NonNullable<ReturnType<typeof useAppData>> }) {
+  const game = useGame(data);
+  setSoundEnabled(data.settings?.sound !== false);
+  return <BadgeWatcher data={data} game={game} />;
+}
+
+function MainScreens({ data }: { data: NonNullable<ReturnType<typeof useAppData>> }) {
+  return (
     <Layout>
       <Routes>
-        <Route path="/" element={<Today data={data} />} />
+        <Route path="/" element={<PathHome data={data} />} />
+        <Route path="/today" element={<Today data={data} />} />
         <Route path="/log" element={<Log data={data} />} />
         <Route path="/review" element={<Review data={data} />} />
         <Route path="/progress" element={<Progress data={data} />} />

@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
-import { ChartColumn, PencilLine, RotateCcw, Settings, Sun, type LucideIcon } from 'lucide-react';
+import { ChartColumn, RotateCcw, Route, Settings, Timer, type LucideIcon } from 'lucide-react';
 import { ICON } from './ui';
 
 const tabs: { to: string; label: string; Icon: LucideIcon }[] = [
-  { to: '/', label: 'วันนี้', Icon: Sun },
-  { to: '/log', label: 'บันทึกโจทย์', Icon: PencilLine },
+  { to: '/', label: 'เรียน', Icon: Route },
   { to: '/review', label: 'ทวนข้อผิด', Icon: RotateCcw },
+  { to: '/mock', label: 'ฝึกสอบ', Icon: Timer },
   { to: '/progress', label: 'ความคืบหน้า', Icon: ChartColumn },
   { to: '/settings', label: 'ตั้งค่า', Icon: Settings },
 ];

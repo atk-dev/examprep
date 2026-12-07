@@ -154,6 +154,7 @@ export function BankImport({ onApplied }: { onApplied?: (n: number) => void }) {
           </p>
           <ul className="space-y-0.5 text-sm text-muted-fg">
             <li>มีเฉลย {sum.withAnswer}/{sum.questions} ข้อ · รูป {sum.figures}{sum.audio ? ` · เสียง ${sum.audio}` : ''} · บทอ่าน {sum.passages}</li>
+            {(sum.lessons > 0 || sum.basic > 0) && <li>บทสรุป {sum.lessons} บท · โจทย์พื้นฐาน {sum.basic} ข้อ (เข้าเส้นทางเรียนของแต่ละบท)</li>}
             {sum.withAnswer < sum.questions && <li>ข้อที่ไม่มีเฉลย นักเรียนตรวจเองจากคำอธิบาย</li>}
             {sum.needsReview > 0 && <li className="text-warning">{sum.needsReview} ข้อควรตรวจกับหนังสือ (จะมีป้ายเตือนในข้อนั้น)</li>}
           </ul>

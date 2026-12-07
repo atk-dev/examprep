@@ -1,5 +1,5 @@
 import type { ExamDB } from './db';
-import type { ISODate, MistakeReason, MockItem, MockResult, Result, Settings, Topic } from '../types';
+import type { ISODate, LessonResult, MistakeReason, MockItem, MockResult, Result, Settings, Topic } from '../types';
 import { applyAttempt, problemKey, rebuildStates } from '../logic/review';
 import { DEFAULT_SUBJECTS } from './defaults';
 
@@ -120,4 +120,33 @@ export async function finishMock(db: ExamDB, id: number, results: MockResult[], 
   if (!m) return;
   await saveMarks(db, m.items.map((it, i) => ({ topicId: it.topicId, problemNo: it.problemNo, ...results[i] })), date, false);
   await db.mockSets.update(id, { status: 'done', results, stoppedAt: m.stoppedAt ?? Date.now() });
+}
+
+/** Add XP to a day's total (learning path and in-app practice). */
+export async function addXp(db: ExamDB, date: ISODate, xp: number) {
+  if (xp <= 0) return;
+  await db.transaction('rw', db.xpDays, async () => {
+    const cur = await db.xpDays.get(date);
+    await db.xpDays.put({ date, xp: (cur?.xp ?? 0) + xp });
+  });
+}
+
+/** Keep the best result for a path step (stars only go up). */
+export async function saveLessonResult(db: ExamDB, r: LessonResult) {
+  await db.transaction('rw', db.lessonResults, async () => {
+    const cur = await db.lessonResults.get(r.key);
+    if (!cur || r.stars > cur.stars || (r.stars === cur.stars && r.correct > cur.correct)) await db.lessonResults.put(r);
+    else await db.lessonResults.put({ ...cur, completedAt: r.completedAt, xp: cur.xp + r.xp });
+  });
+}
+
+/** Record newly earned badges; returns the ids that were not unlocked before. */
+export async function unlockBadges(db: ExamDB, ids: string[]): Promise<string[]> {
+  if (!ids.length) return [];
+  return db.transaction('rw', db.badges, async () => {
+    const have = new Set((await db.badges.toArray()).map((b) => b.id));
+    const fresh = ids.filter((id) => !have.has(id));
+    await db.badges.bulkPut(fresh.map((id) => ({ id, unlockedAt: Date.now() })));
+    return fresh;
+  });
 }

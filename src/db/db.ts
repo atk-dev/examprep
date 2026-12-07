@@ -1,6 +1,7 @@
 import Dexie, { type Table } from 'dexie';
 import type {
-  Attempt, DailyLog, Figure, MockExam, MockSet, Passage, PlanMeta, ProblemNote, ProblemState, Question, Settings, Subject, TaskDone, Topic,
+  Attempt, BadgeUnlock, DailyLog, Figure, LessonCards, LessonResult, MockExam, MockSet, Passage, PlanMeta, ProblemNote, ProblemState, Question,
+  Settings, Subject, TaskDone, Topic, XpDay,
 } from '../types';
 
 export class ExamDB extends Dexie {
@@ -18,6 +19,10 @@ export class ExamDB extends Dexie {
   questions!: Table<Question, string>;
   passages!: Table<Passage, string>;
   figures!: Table<Figure, string>;
+  lessons!: Table<LessonCards, string>;
+  lessonResults!: Table<LessonResult, string>;
+  xpDays!: Table<XpDay, string>;
+  badges!: Table<BadgeUnlock, string>;
 
   constructor(name = 'examprep') {
     super(name);
@@ -41,6 +46,7 @@ export class ExamDB extends Dexie {
       passages: 'id',
       figures: 'id',
     });
+    this.version(5).stores({ lessons: 'id, chapter', lessonResults: 'key', xpDays: 'date', badges: 'id' });
   }
 }
 

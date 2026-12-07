@@ -1,8 +1,8 @@
-# Question bank (`examprep-questions` v1.1)
+# Question bank (`examprep-questions` v1.2)
 
 A bank is a **zip**: `examprep-questions.json`, a `figures/` folder (and `audio/` if needed) and an optional `report.md`.
 Import it in **ตั้งค่า → คลังข้อสอบ**. It is stored only on that device; images are shrunk to ≤1000px WebP on import.
-Version 1.1 only **adds optional fields**, so every version 1 file is still valid.
+Versions 1.1 and 1.2 only **add optional fields**, so older files stay valid.
 
 > Question banks made from books are the publisher's content. Keep them out of this repository
 > (`.gitignore` blocks `examprep-questions*`) and out of the published site.
@@ -45,6 +45,53 @@ Version 1.1 only **adds optional fields**, so every version 1 file is still vali
 | `needsReview` | Shows a "ตรวจกับหนังสือ" note with `reviewNote`. |
 
 Exam ids that match a plan set id attach to that set; other exams become extra practice sets.
+
+## Learning path content (1.2)
+The app's learning path (เรียน tab) runs each chapter easy-first: **สรุป** (summary cards) → **พื้นฐาน** (basic questions) →
+**ฝึก** (the chapter's questions, 5 at a time) → **ด่านท้ายบท** (10 mixed questions). Without 1.2 content a chapter simply starts at ฝึก.
+
+```jsonc
+{
+  "format": "examprep-questions", "version": 1.2, "textFormat": "rich",
+  "exams": [
+    // a set of easy questions for chapter prep-math-04 (its own numbering 1, 2, 3, …)
+    { "id": "prep-math-04-basic", "title": "พื้นฐานเศษส่วน", "chapter": "prep-math-04", "level": "basic" }
+  ],
+  "lessons": [{
+    "id": "sum-math-04", "chapter": "prep-math-04", "subject": "math", "title": "สรุปเศษส่วน",
+    "cards": [
+      { "title": "เศษส่วนคืออะไร", "text": "…**กี่ส่วน**จากทั้งหมด เช่น $\\frac{3}{4}$", "image": "figures/sum-math-04-1.png" },
+      { "title": "เศษส่วนที่เท่ากัน", "text": "…" }
+    ]
+  }],
+  "questions": [{ "id": "prep-math-04-basic-001", "exam": "prep-math-04-basic", "subject": "math", "no": 1, "type": "choice", "…": "…" }]
+}
+```
+
+| Field | Notes |
+|---|---|
+| `exams[].chapter` | The chapter the set belongs to: a plan set id (`prep-math-04`) or another exam id. |
+| `exams[].level` | `basic` (shown before the chapter's questions), `practice` or `exam` (after). Default `exam`. |
+| `lessons[]` | Summary cards for a chapter: 3–8 short cards, one idea each, with an optional picture. |
+
+Chapter-linked sets are extra practice: they don't change the book progress totals or the teacher's calendar.
+A bank may contain only `lessons` and basic sets; import it after the main bank only if it also contains the main
+questions (each import replaces the previous bank), or merge both into one file.
+
+## Extraction prompt for summaries and basic questions (1.2)
+
+> Read the chapter summary pages (`[เนื้อหา]` files) in `<folder>` and the existing `examprep-questions.json`.
+> Add to that same file (keep everything already in it; set `"version": 1.2` and `"textFormat": "rich"`):
+> 1. For each chapter, one entry in `lessons` with `chapter` = the chapter's exam id (e.g. `prep-math-04`):
+>    3–8 short cards, one idea per card, **copied or closely condensed from the book's summary** (no new facts),
+>    key words in `**bold**`, math in `$LaTeX$`, a cropped PNG figure when the page has a diagram.
+> 2. For each chapter, a basic set `exams[]: { "id": "<chapter>-basic", "chapter": "<chapter>", "level": "basic" }`
+>    with 5–10 easy one-step questions that check the summary's key points (definitions, simple examples, reading
+>    a figure). Use only facts from the summary, 4 choices, `answer` and a one-line `solution` that points back
+>    to the summary. Number them 1, 2, 3… within the set. Mark every one `needsReview: true` with
+>    `reviewNote: "สร้างจากสรุป ควรตรวจ"` so a parent or teacher can check them.
+> 3. Keep ids unique and every image path present; re-zip as `examprep-questions.zip` with `figures\` and
+>    `report.md` (add per chapter: cards, basic questions).
 
 ## Extraction prompt (for a Claude session on the computer that has the exam files)
 

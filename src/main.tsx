@@ -10,12 +10,12 @@ import '@fontsource/mali/600.css';
 import '@fontsource/mali/700.css';
 import './index.css';
 import { db } from './db/db';
-import { ensureAutoExercises } from './logic/autoExercises';
+import { removeAutoExercises } from './logic/autoExercises';
 
 // Ask the browser not to evict our data under storage pressure.
 navigator.storage?.persist?.().catch(() => {});
 // Quick exercises for banks imported before they existed (no-op when up to date).
-ensureAutoExercises(db).catch(() => {});
+removeAutoExercises(db).catch(() => {});
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

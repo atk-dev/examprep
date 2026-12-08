@@ -4,7 +4,7 @@ import { strToU8, zipSync } from 'fflate';
 import { ExamDB } from '../db/db';
 import { applyBank, readBank } from './importBank';
 import { buildPath } from '../logic/path';
-import { ensureAutoExercises, makeAutoExercises } from '../logic/autoExercises';
+import { removeAutoExercises } from '../logic/autoExercises';
 import type { Question } from '../types';
 
 // Invented content in the 1.3 shape: one quick set of each style for chapter sci-01.
@@ -74,79 +74,43 @@ describe('question bank 1.3', () => {
       byTopic.get(t.id!)!.set(q.no, q);
     }
     const [unit] = buildPath({ topics, questionsByTopic: byTopic, statesByTopic: new Map(), lessons: [], results: new Map() });
-    // the one book question yields a card and a true/false item of its own
-    expect(unit.steps.map((s) => s.style ?? s.kind)).toEqual(['flash', 'flash', 'match', 'tf', 'tf', 'fill', 'order', 'practice']);
-    expect(unit.steps.map((s) => s.title).slice(0, 3)).toEqual(['บัตรคำ 1', 'บัตรคำ 2', 'จับคู่']);
+    // only the bank's own quick items, one step per style, easy styles first, then the book question
+    expect(unit.steps.map((s) => s.style ?? s.kind)).toEqual(['flash', 'match', 'tf', 'fill', 'order', 'practice']);
+    expect(unit.steps.map((s) => s.title).slice(0, 3)).toEqual(['บัตรคำ', 'จับคู่', 'ถูกหรือผิด']);
   });
 });
 
-const book = (no: number, text: string, choices: string[], answer: number, extra: Partial<Question> = {}): Question =>
-  ({ key: `ch:${no}`, setKey: 'ch', no, type: 'choice', text, choices, answer, ...extra });
-
-describe('auto-made quick exercises', () => {
-  const chapter: Question[] = [
-    book(1, 'เมืองหลวงของประเทศไทยคือ', ['เชียงใหม่', 'กรุงเทพมหานคร', 'ขอนแก่น', 'ภูเก็ต'], 2),
-    book(2, 'ข้อใดเป็นจำนวนเฉพาะ', ['4', '6', '7', '9'], 3),
-    book(3, 'น้ำแข็งละลายเป็นการเปลี่ยนแปลงแบบใด', ['ทางกายภาพ', 'ทางเคมี', 'ถูกทุกข้อ', 'ผิดทุกข้อ'], 1),
-    book(4, 'พิจารณารูปต่อไปนี้ แล้วตอบคำถาม', ['ก', 'ข', 'ค', 'ง'], 1),
-    book(5, 'ข้อใดถูกต้อง', ['ก', 'ข', 'ค', 'ถูกทุกข้อ'], 4),
-    book(6, 'สัตว์ที่มีกระดูกสันหลังคือ', ['ไส้เดือน', 'แมงมุม', 'ปลา', 'หอย'], 3, { image: 'figures/x.png' }),
-    book(7, 'พระอาทิตย์ขึ้นทางทิศใด', ['ทิศเหนือ', 'ทิศใต้', 'ทิศตะวันออก', 'ทิศตะวันตก'], 3),
-    { key: 'ch:8', setKey: 'ch', no: 8, type: 'short', text: 'ผลบวกของ 25 กับ 17', answer: '42' },
-  ];
-
-  it('uses only short, self-contained questions and skips "all of the above" answers', () => {
-    const made = makeAutoExercises('ch', chapter);
-    const flash = made.filter((q) => q.type === 'flash');
-    expect(flash.map((q) => q.back)).toEqual(['กรุงเทพมหานคร', '7', 'ทางกายภาพ', 'ทิศตะวันออก', '42']);
-    expect(made.every((q) => q.setKey === 'ch-auto' && q.key === `ch-auto:${q.no}` && q.tags?.includes('auto'))).toBe(true);
-    expect(made.map((q) => q.no)).toEqual(made.map((_, i) => i + 1));
-  });
-
-  it('true/false alternates, and a false statement shows a wrong choice', () => {
-    const tf = makeAutoExercises('ch', chapter).filter((q) => q.type === 'tf');
-    expect(tf.map((q) => q.answer)).toEqual([true, false, true, false, true]);
-    const f = tf[1];
-    expect(f.text).toMatch(/^พระอาทิตย์|^น้ำแข็ง|^ข้อใด|^เมือง|^ผลบวก/);
-    expect(f.solution).toMatch(/^คำตอบที่ถูกคือ/);
-    // "ถูกทุกข้อ" is never shown as an answer
-    expect(tf.some((q) => q.text.includes('ทุกข้อ'))).toBe(false);
-  });
-
-  it('matching groups 4 distinct answers', () => {
-    const match = makeAutoExercises('ch', chapter).filter((q) => q.type === 'match');
-    expect(match).toHaveLength(1);
-    expect(match[0].pairs).toHaveLength(4);
-    expect(new Set(match[0].pairs!.map((p) => p.right)).size).toBe(4);
-  });
-
-  it('is deterministic and capped', () => {
-    const many = Array.from({ length: 40 }, (_, i) => book(i + 1, `โจทย์ทดลองข้อที่ ${i + 1}`, [`คำตอบ ${i}`, `ผิด ${i}`], 1));
-    const a = makeAutoExercises('ch', many);
-    expect(a).toEqual(makeAutoExercises('ch', [...many].reverse()));
-    expect(a.filter((q) => q.type === 'flash')).toHaveLength(10);
-    expect(a.filter((q) => q.type === 'tf')).toHaveLength(10);
-    expect(a.filter((q) => q.type === 'match')).toHaveLength(3);
-    // spread over the chapter, not just its first questions
-    expect(a.find((q) => q.type === 'flash' && q.source === 'จากข้อ 37')).toBeTruthy();
-  });
-
-  it('ensureAutoExercises adds a basic set per chapter, writes only on change and cleans up', async () => {
-    const db = new ExamDB('auto');
+describe('exam-derived exercises are gone', () => {
+  it('removeAutoExercises drops the made-up sets and their review marks, keeps real ones and attempts', async () => {
+    const db = new ExamDB('noauto');
     const sid = await db.subjects.add({ key: 'thai', name: 'ไทย', color: '#000', order: 0 });
-    await db.topics.add({ subjectId: sid, key: 'ch', kind: 'extra', name: 'บท', order: 0, problemCount: 8, summaryRead: false });
-    await db.questions.bulkPut(chapter);
-    await ensureAutoExercises(db);
-    const t = (await db.topics.where('key').equals('ch-auto').first())!;
-    expect(t).toMatchObject({ chapterKey: 'ch', level: 'basic', name: 'แบบฝึกง่าย', subjectId: sid });
-    const n = await db.questions.where('setKey').equals('ch-auto').count();
-    expect(t.problemCount).toBe(n);
+    const ch = await db.topics.add({ subjectId: sid, key: 'ch', kind: 'extra', name: 'บท', order: 0, problemCount: 1, summaryRead: false });
+    const auto = await db.topics.add({ subjectId: sid, key: 'ch-auto', kind: 'extra', name: 'แบบฝึกง่าย', order: 1, problemCount: 1, summaryRead: false, chapterKey: 'ch', level: 'basic' });
+    await db.questions.bulkPut([
+      { key: 'ch:1', setKey: 'ch', no: 1, type: 'choice', text: 'ข้อใดถูก', choices: ['ก', 'ข'], answer: 1 },
+      { key: 'ch-auto:1', setKey: 'ch-auto', no: 1, type: 'flash', text: 'ข้อใดถูก', back: 'ก', answer: null },
+    ]);
+    await db.problemStates.bulkPut([
+      { key: `${ch}:1`, topicId: ch, problemNo: 1, status: 'wrong', attempts: 1, lastDate: '2026-12-01', nextReview: '2026-12-02', streak: 0 } as never,
+      { key: `${auto}:1`, topicId: auto, problemNo: 1, status: 'wrong', attempts: 1, lastDate: '2026-12-01', nextReview: '2026-12-02', streak: 0 } as never,
+    ]);
+    await db.attempts.add({ topicId: auto, problemNo: 1, date: '2026-12-01', result: 'wrong', createdAt: 1 } as never);
+    await db.lessonResults.bulkPut([
+      { key: 'ch:basic-ch-auto-flash-0', stars: 3, correct: 1, total: 1, xp: 10, completedAt: 1 },
+      { key: 'ch:practice-1', stars: 2, correct: 1, total: 1, xp: 10, completedAt: 2 },
+    ]);
+    await removeAutoExercises(db);
+    expect((await db.topics.toArray()).map((t) => t.key)).toEqual(['ch']);
+    expect((await db.questions.toArray()).map((q) => q.key)).toEqual(['ch:1']);
+    expect((await db.problemStates.toArray()).map((s) => s.topicId)).toEqual([ch]);
+    expect((await db.lessonResults.toArray()).map((r) => r.key)).toEqual(['ch:practice-1']);
+    expect(await db.attempts.count()).toBe(1);
+    await removeAutoExercises(db); // nothing left to do, and no error
+  });
 
-    await ensureAutoExercises(db);
-    expect(await db.topics.where('key').equals('ch-auto').count()).toBe(1);
-
-    await db.questions.where('setKey').equals('ch').delete();
-    await ensureAutoExercises(db);
-    expect(await db.questions.where('setKey').equals('ch-auto').count()).toBe(0);
+  it('importing a bank no longer adds exercises of its own', async () => {
+    const db = new ExamDB('v13-noauto');
+    await applyBank(db, readBank(bank13()));
+    expect((await db.topics.toArray()).some((t) => t.key?.endsWith('-auto'))).toBe(false);
   });
 });

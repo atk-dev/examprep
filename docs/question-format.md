@@ -104,10 +104,10 @@ On the path they are grouped by type, easy first: **บัตรคำ** (flash)
 
 Keep every side short (a word or a short phrase, ≤ 40 characters) so it fits a tile on a phone.
 
-**Made automatically:** even without 1.3 content, the app builds a "แบบฝึกง่าย" set for each chapter from its
-own short multiple-choice questions (no picture, passage or "ถูกทุกข้อ" answer): up to 10 flash cards
-(question → answer), 10 true/false statements (the question with the right or a wrong choice) and 3 matching
-sets. It is rebuilt whenever a bank is imported.
+**Foundation only.** Quick exercises are never made from exam questions: the app shows exactly the quick
+sets in the bank, so a chapter with none starts with its summary cards and then the book's questions.
+Write them as plain foundation knowledge (terms, definitions, rules, formulas, vocabulary), each item
+complete on its own, with no exam wording such as "ข้อใดถูกต้อง", "ข้อใดต่อไปนี้" or "จากรูป".
 
 ## Extraction prompt for summaries and quick exercises (1.3)
 
@@ -116,7 +116,12 @@ sets. It is rebuilt whenever a bank is imported.
 > 1. For each chapter, one entry in `lessons` with `chapter` = the chapter's exam id (e.g. `prep-math-04`):
 >    3–8 short cards, one idea per card, **copied or closely condensed from the book's summary** (no new facts),
 >    key words in `**bold**`, math in `$LaTeX$`, a cropped PNG figure when the page has a diagram.
-> 2. For each chapter, a quick set `exams[]: { "id": "<chapter>-quick", "title": "แบบฝึก<ชื่อบท>", "chapter": "<chapter>", "level": "basic" }`
+> 2. Foundation only: every quick item is a basic fact a student must know before the exam questions make sense
+>    (a term and its meaning, a rule, a formula, a vocabulary word with its translation, a step order). Take it from
+>    the summary pages, never from an exam question, and make it complete on its own: no "ข้อใด…", "ข้อต่อไปนี้",
+>    "จากรูป/ตาราง/บทความ", no reference to choices (ก ข ค ง) and no "ถูกทุกข้อ". A card reads like a textbook line,
+>    e.g. front "ตัวส่วน", back "จำนวนที่อยู่ใต้เส้นเศษส่วน บอกว่าแบ่งทั้งหมดเป็นกี่ส่วน".
+>    For each chapter, a quick set `exams[]: { "id": "<chapter>-quick", "title": "แบบฝึก<ชื่อบท>", "chapter": "<chapter>", "level": "basic" }`
 >    with, from the summary's key terms and facts only:
 >    - 6–10 `flash` cards (`text` = term or question, `back` = short definition/answer),
 >    - 2–3 `match` items with 3–5 `pairs` each (term ↔ meaning, fraction ↔ decimal, word ↔ example…),

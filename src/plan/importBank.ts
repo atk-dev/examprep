@@ -2,7 +2,6 @@ import { unzipSync, type Unzipped } from 'fflate';
 import type { ExamDB } from '../db/db';
 import type { Figure, Passage, Question, Topic } from '../types';
 import { choiceImage, validateBank, type BankFile } from './bankSchema';
-import { ensureAutoExercises } from '../logic/autoExercises';
 import { checkMathQuestion, type MathIssue } from '../logic/mathCheck';
 
 const MAX_BYTES = 300 * 1024 * 1024;
@@ -238,6 +237,5 @@ export async function applyBank(db: ExamDB, read: BankRead, processImage: ImageP
       await db.topics.add(row);
     }
   });
-  await ensureAutoExercises(db);
   return { questions: questions.length, figures: figures.length };
 }

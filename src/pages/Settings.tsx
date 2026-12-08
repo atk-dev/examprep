@@ -25,7 +25,7 @@ function MathCheck() {
     setBusy(true);
     const [{ default: katex }, qs] = await Promise.all([import('katex'), db.questions.toArray()]);
     const parse = (tex: string) => katex.renderToString(tex, { throwOnError: true });
-    setIssues(qs.filter((q) => !q.tags?.includes('auto')).flatMap((q) => checkMathQuestion({ id: q.setKey, no: q.no, type: q.type, text: q.text, format: q.format, choices: q.choices, answer: q.answer, solution: q.solution }, parse)));
+    setIssues(qs.flatMap((q) => checkMathQuestion({ id: q.setKey, no: q.no, type: q.type, text: q.text, format: q.format, choices: q.choices, answer: q.answer, solution: q.solution }, parse)));
     setBusy(false);
   }
   return (

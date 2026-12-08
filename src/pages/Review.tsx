@@ -1,4 +1,5 @@
 import { useSearchParams } from 'react-router-dom';
+import Mascot from '../components/Mascot';
 import ProblemCard from '../components/ProblemCard';
 import { PageTitle, Segmented } from '../components/ui';
 import { RotateCcw } from 'lucide-react';
@@ -81,7 +82,8 @@ export default function Review({ data }: { data: AppData }) {
             ทำข้อเดิมใหม่โดยไม่ดูเฉลย ถ้าถูกจะเว้นไป 3 วัน แล้ว 7 วัน ถูก 3 รอบติดถือว่าแม่นแล้ว
           </p>
           {due.length === 0 && (
-            <div className="card text-center text-muted-fg">
+            <div className="card flex flex-col items-center gap-1 text-center text-muted-fg">
+              <Mascot mood="cheer" size={104} />
               ไม่มีข้อที่ต้องทวนวันนี้ 🎉
               {upcoming > 0 && <div className="text-sm">มีอีก {upcoming} ข้อรอทวนวันหลัง</div>}
             </div>
@@ -112,7 +114,7 @@ export default function Review({ data }: { data: AppData }) {
             ))}
           </div>
           <p className="text-sm text-muted-fg">{notebook.length} ข้อ · เรียงจากข้อที่ผิดบ่อยที่สุด · ทำใหม่ได้ทุกเมื่อ</p>
-          {notebook.length === 0 && <div className="card text-center text-muted-fg">ไม่มีข้อในหมวดนี้</div>}
+          {notebook.length === 0 && <div className="card flex flex-col items-center gap-1 text-center text-muted-fg"><Mascot mood="happy" size={88} />ไม่มีข้อในหมวดนี้</div>}
           {notebook.map(card)}
         </>
       )}
